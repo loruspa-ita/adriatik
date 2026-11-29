@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.3 - Stable Live</title>
+<title>ADRIATIK 4.4 - Virtual Bar</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -563,7 +563,7 @@ body:has(#effect.on) nav{
  #effect.on{opacity:.2}
 }
 
-</style>
+select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} </style>
 </head>
 
 <body>
@@ -615,7 +615,7 @@ body:has(#effect.on) nav{
 
 </header>
 
-<div class="version">VERSIONE 4.3 • STABLE LIVE</div>
+<div class="version">VERSIONE 4.4 • VIRTUAL BAR</div>
 
 <section id="entry" class="auth">
 
@@ -732,7 +732,7 @@ In attesa della musica del DJ
 
 </div>
 
-<section id="home" class="page active">
+<div class="panel" id="incoming" hidden></div><p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
 
 <div class="panel">
 
@@ -758,11 +758,11 @@ In attesa della musica del DJ
 
 <strong>Il tuo chupito omaggio!</strong>
 
-<div class="muted">Disponibile prossimamente</div>
+<div class="muted" id="freeStatus">Caricamento...</div>
 
 </div>
 
-<button disabled>Offri</button>
+<button id="freeButton" disabled onclick="chooseGift(null,true)">Offri</button>
 
 </div>
 
@@ -772,7 +772,7 @@ In attesa della musica del DJ
 
 <div class="bar" id="bar"></div>
 
-<p class="muted">Acquisti temporaneamente disabilitati.</p>
+<p class="muted">Tocca un drink per acquistarlo o offrirlo. Crediti di prova.</p>
 
 </div>
 
@@ -796,9 +796,9 @@ In attesa della musica del DJ
 
 <h3>OFFRI UN REGALO</h3>
 
-<div class="bar" id="giftBar"></div>
+<div class="bar" id="giftBar"></div><div id="giftHistory"></div>
 
-<p class="muted">I regali saranno attivati dopo il collaudo.</p>
+<p class="muted">Scegli un drink da offrire.</p>
 
 </div>
 
@@ -921,7 +921,7 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <hr style="border:0;border-top:1px solid #ffffff22">
 
-<h3>ANIMAZIONE DELLA PISTA</h3>
+<h3>GESTIONE SERATA</h3><button onclick="setClub(true)">🟢 Apri discoteca</button><button onclick="setClub(false)">🔴 Chiudi discoteca</button><h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><h3>ANIMAZIONE DELLA PISTA</h3>
 
 <button disabled>🙌 SU LE MANI!</button>
 
@@ -935,7 +935,7 @@ Chiudi DJ Control
 
 </dialog>
 
-<div id="effect" aria-hidden="true">
+<dialog id="giftDialog"><h3 id="giftTitle"></h3><p id="giftCost"></p><select id="giftReceiver"></select><button id="giftConfirm" onclick="sendSelected()">Conferma</button><button class="secondary" onclick="el('giftDialog').close()">Annulla</button></dialog><div id="effect" aria-hidden="true">
 
 <div id="bunnyTitle">
 <span>🐰</span>
@@ -1004,19 +1004,15 @@ const drinks=[
 ];
 
 function renderBar(id){
-
- el(id).innerHTML=drinks.map(d=>`
- <div class="drink">
- <div class="art">${d.icon}</div>
- <div class="drinkname">${d.name}</div>
- <div class="price">◉ ${d.price}</div>
- </div>
- `).join('');
-
+ el(id).replaceChildren();
+ for(const d of products){
+ const b=document.createElement('button'); b.className='drink'; b.disabled=!liveSession;
+ const art=drinks.find(x=>x.name===d.name)?.icon||'';
+ b.innerHTML='<div class="art">'+art+'</div><div class="drinkname"></div><div class="price"></div>';
+ b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent='◉ '+d.price;
+ b.onclick=()=>chooseGift(d,false,id==='giftBar'); el(id).append(b);
+ }
 }
-
-renderBar('bar');
-renderBar('giftBar');
 
 function showPage(id){
 
@@ -2163,6 +2159,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
+ resetBar();
 
  if(!user){
 
@@ -2274,6 +2271,7 @@ async function enter(session,force=false){
 
  el('onlineCount').textContent=Object.keys(state).length;
 
+ onlineIds=Object.keys(state); updateRecipients();
  el('peopleList').replaceChildren();
 
  for(const entries of Object.values(state)){
@@ -2316,6 +2314,7 @@ async function enter(session,force=false){
 
  });
 
+ for(const table of ['gifts','wallets','free_chupitos','club_sessions']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshBar(v));
  activeChannel.subscribe(async state=>{
 
  if(state==='SUBSCRIBED'&&v===version){
@@ -2329,6 +2328,7 @@ async function enter(session,force=false){
  refreshChat(v);
 
  refreshClub(v);
+ refreshBar(v);
 
  }
 
@@ -2337,12 +2337,14 @@ async function enter(session,force=false){
  refreshChat(v);
 
  refreshClub(v);
+ refreshBar(v);
 
  refreshTimer=setInterval(()=>{
 
  refreshChat(v);
 
  refreshClub(v);
+ refreshBar(v);
 
  },30000);
 
@@ -2685,6 +2687,30 @@ el('chatForm').onsubmit=async e=>{
  }
 
 };
+
+
+/* VIRTUAL BAR 4.4 */
+let products=[],liveSession=null,onlineIds=[],profiles=[],selectedGift=null,barBusy=false,barRequest=0;
+function resetBar(){products=[];liveSession=null;onlineIds=[];profiles=[];selectedGift=null;barRequest++;el('incoming').hidden=true;el('incoming').replaceChildren();el('giftHistory').replaceChildren();el('giftDialog').close();el('barStatus').textContent='';el('freeButton').disabled=true;renderBar('bar');renderBar('giftBar');}
+function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textContent=t;}
+function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
+function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
+async function refreshBar(v=version){if(!user||!activeUserId||v!==version)return;const req=++barRequest,uid=user.id;try{
+const results=await Promise.all([db.from('products').select('id,name,price').eq('active',true).order('id'),db.from('club_sessions').select('id').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100)]);
+if(v!==version||req!==barRequest)return;for(const r of results)if(r.error)throw r.error;
+const [pr,session,w,people,gifts]=results.map(r=>r.data);products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=liveSession?'● APERTO':'● CHIUSO';el('balance').textContent=w.credits;el('walletBalance').textContent=w.credits;el('pointsValue').textContent=w.pista_points;
+const free=liveSession?await db.from('free_chupitos').select('status').eq('session_id',liveSession).eq('user_id',uid).maybeSingle():{data:null};if(v!==version||req!==barRequest)return;if(free.error)throw free.error;const fs=free.data?.status||'available';el('freeButton').disabled=!liveSession||fs!=='available';el('freeStatus').textContent=!liveSession?'Serata chiusa':fs==='available'?'Disponibile per questa serata':fs==='pending'?'In attesa di risposta':'Già utilizzato';renderBar('bar');renderBar('giftBar');
+const incoming=el('incoming'),history=el('giftHistory');incoming.replaceChildren();history.replaceChildren();const name=id=>profiles.find(p=>p.id===id)?.username||'Utente';const product=id=>products.find(p=>p.id===id)?.name||'Drink';
+for(const g of gifts){const row=document.createElement('div');row.className='person';const t=document.createElement('span');t.textContent=product(g.product_id)+' · '+(g.receiver_id===uid?'Ricevuto da '+name(g.sender_id):'Inviato a '+name(g.receiver_id))+' · '+({pending:'In attesa',accepted:'Accettato',rejected:'Rifiutato / annullato'}[g.status]);row.append(t);history.append(row);
+if(g.receiver_id===uid&&g.status==='pending'){const box=document.createElement('div');const text=document.createElement('p');text.textContent='🎁 '+name(g.sender_id)+' ti offre '+product(g.product_id);box.append(text);for(const yes of [true,false]){const b=document.createElement('button');b.textContent=yes?'Accetta':'Rifiuta';b.onclick=()=>respondGift(g,yes);box.append(b);}incoming.append(box);}}
+incoming.hidden=!incoming.children.length;
+}catch(e){if(v===version&&req===barRequest)barMessage(e.message||'Errore Virtual Bar');}}
+function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('giftCost').textContent=free?'Gratuito':d.price+' crediti di prova';el('giftDialog').showModal();}
+async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
+async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free});if(error)throw error;el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage('Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
+async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
+async function setClub(open){if(!admin)return;if(!open&&!confirm('Chiudere la serata e annullare i regali in sospeso?'))return;await barAction(async()=>{const {error}=await db.rpc(open?'open_club':'close_club');if(error)throw error;barMessage(open?'Serata aperta!':'Serata chiusa.');});}
+async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Number(el('creditAmount').value);if(!id||!Number.isInteger(n)||n<1||n>10000){barMessage('Seleziona utente e importo valido.');return;}await barAction(async()=>{const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:n});if(error)throw error;barMessage('Crediti di prova assegnati.');});}
 
 /* AVVIO ADRIATIK */
 
