@@ -333,23 +333,117 @@ dialog button{
  width:100%;
  margin-top:8px;
 }
+
+/* PINK BUNNY EXPERIENCE */
+
 #effect{
  display:none;
  position:fixed;
  inset:0;
  pointer-events:none;
  z-index:30;
- background:conic-gradient(
- #ff00a955,#5428ff55,#00ffe955,#ff00a955
- );
+ overflow:hidden;
 }
 #effect.on{
  display:block;
- animation:psycho 5s ease-in-out infinite;
+ background:
+ radial-gradient(ellipse at 20% 30%,#ff00c999,transparent 55%),
+ radial-gradient(ellipse at 80% 70%,#00ffcc99,transparent 55%),
+ repeating-conic-gradient(
+ from 0deg,
+ #ff008855 0deg 30deg,
+ #6600ff55 30deg 60deg,
+ #00ddff55 60deg 90deg
+ );
+ animation:bunnyTrip 7s ease-in-out infinite;
 }
-@keyframes psycho{
- 0%,100%{opacity:.15}
- 50%{opacity:.65}
+#effect.on::before{
+ content:'';
+ position:absolute;
+ inset:-60%;
+ background:repeating-radial-gradient(
+ circle,
+ transparent 0px 25px,
+ #ff62dd66 30px 38px,
+ transparent 45px 65px
+ );
+ animation:bunnyWaves 12s linear infinite;
+}
+#effect.on::after{
+ content:'';
+ position:absolute;
+ inset:-50%;
+ background:repeating-conic-gradient(
+ from 0deg,
+ transparent 0deg 30deg,
+ #00ffd533 30deg 45deg,
+ transparent 45deg 75deg
+ );
+ animation:bunnySpiral 18s linear infinite;
+}
+#bunnyTitle{
+ position:absolute;
+ z-index:2;
+ top:38%;
+ left:0;
+ width:100%;
+ text-align:center;
+ font-size:clamp(30px,10vw,65px);
+ font-weight:900;
+ font-style:italic;
+ color:#fff;
+ text-shadow:
+ 0 0 10px #fff,
+ 0 0 25px #ff00bb,
+ 0 0 45px #a600ff;
+}
+#effect.on #bunnyTitle{
+ animation:bunnyTitle 15s ease forwards;
+}
+#bunnyTitle span{
+ display:block;
+ font-size:70px;
+ margin-bottom:12px;
+}
+body:has(#effect.on) .panel,
+body:has(#effect.on) .drink,
+body:has(#effect.on) nav{
+ animation:bunnyGlow 6s ease-in-out infinite;
+}
+body:has(#effect.on) header{
+ animation:bunnyHeader 10s ease-in-out infinite;
+}
+@keyframes bunnyTrip{
+ 0%,100%{
+  opacity:.45;
+  filter:hue-rotate(0deg);
+ }
+ 50%{
+  opacity:.75;
+  filter:hue-rotate(180deg);
+ }
+}
+@keyframes bunnyWaves{
+ from{transform:rotate(0deg) scale(1)}
+ to{transform:rotate(180deg) scale(1.5)}
+}
+@keyframes bunnySpiral{
+ from{transform:rotate(0deg)}
+ to{transform:rotate(-360deg)}
+}
+@keyframes bunnyTitle{
+ 0%{opacity:0;transform:scale(.7)}
+ 15%{opacity:1;transform:scale(1)}
+ 35%{opacity:1;transform:scale(1.1)}
+ 60%,100%{opacity:0;transform:scale(1.2)}
+}
+@keyframes bunnyGlow{
+ 0%,100%{box-shadow:0 0 12px #ff00bb}
+ 50%{box-shadow:0 0 28px #00ffcc}
+}
+@keyframes bunnyHeader{
+ 0%,100%{filter:hue-rotate(0deg)}
+ 50%{filter:hue-rotate(150deg)}
 }
 #stopEffect{
  display:none;
@@ -358,6 +452,8 @@ dialog button{
  right:15px;
  z-index:40;
  background:#21132f;
+ border:1px solid #ffb6e2;
+ box-shadow:0 0 15px #0008;
 }
 #djToggle{
  position:absolute;
@@ -454,6 +550,14 @@ dialog button{
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{
  animation:none!important;
+ }
+ #effect.on::before,
+ #effect.on::after,
+ #bunnyTitle{
+ display:none;
+ }
+ #effect.on{
+ opacity:.2;
  }
 }
 </style>
@@ -717,10 +821,15 @@ Crediti
 
 </dialog>
 
-<div id="effect"></div>
+<div id="effect" aria-hidden="true">
+ <div id="bunnyTitle">
+  <span>🐰</span>
+  PINK BUNNY
+ </div>
+</div>
 
 <button id="stopEffect" onclick="stopPink()">
- Interrompi effetto
+ ✕ Interrompi effetto
 </button>
 
 <dialog id="djPanel">
@@ -731,7 +840,7 @@ Crediti
  Pannello amministratore dimostrativo.
  </p>
 
- <label>Link YouTube o playlist</label>
+ <label for="youtubeLink">Link YouTube o playlist</label>
 
  <input id="youtubeLink"
  placeholder="Incolla il link di YouTube">
@@ -777,6 +886,10 @@ Crediti
  2 secondi per rispondere.
  10 Punti Pista per ogni risposta valida.
  </p>
+
+ <button onclick="testPink()">
+ 🐰 Test effetto Pink Bunny
+ </button>
 
  <button onclick="document.getElementById('djPanel').close()">
  Chiudi DJ Control
@@ -1125,7 +1238,11 @@ function sendGift(name){
    true
   );
 
-  startPink();
+  if(confirm(
+   'Vuoi attivare 15 secondi di effetti visivi in movimento? Puoi interromperli in qualsiasi momento.'
+  )){
+   startPink();
+  }
 
  }else if(name==='Me stesso'){
 
@@ -1165,12 +1282,17 @@ function recharge(amount){
  }
 }
 
+/* PINK BUNNY */
+
 function startPink(){
 
- clearTimeout(effectTimer);
+ stopPink();
 
- document.getElementById('effect')
- .classList.add('on');
+ const effect=document.getElementById('effect');
+
+ void effect.offsetWidth;
+
+ effect.classList.add('on');
 
  document.getElementById('stopEffect')
  .style.display='block';
@@ -1188,6 +1310,21 @@ function stopPink(){
  document.getElementById('stopEffect')
  .style.display='none';
 }
+
+function testPink(){
+
+ document.getElementById('djPanel').close();
+
+ if(confirm(
+ 'Avviare il test degli effetti visivi per 15 secondi?'
+ )){
+  startPink();
+ }
+}
+
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')stopPink();
+});
 
 /* DJ CONTROL */
 
@@ -1448,6 +1585,8 @@ function launchHands(){
 
  document.getElementById('djPanel')
  .close();
+
+ stopPink();
 
  handsActive=true;
 
