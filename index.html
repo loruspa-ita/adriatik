@@ -1,14 +1,16 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK - Virtual Disco Club</title>
+<title>ADRIATIK 4.0 - Virtual Disco Club</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 :root{
  --pink:#ff63c8;
  --cyan:#65e5ff;
@@ -31,7 +33,7 @@ body{
 header{
  position:relative;
  overflow:hidden;
- height:155px;
+ height:165px;
  text-align:center;
  background:linear-gradient(#34195d,#ad397e 60%,#ffad78);
 }
@@ -60,9 +62,16 @@ header{
  margin-top:4px;
 }
 .tagline{
- font-size:11px;
+ font-size:12px;
  margin-top:10px;
  color:#f8d7f0;
+}
+.version{
+ text-align:center;
+ font-size:10px;
+ letter-spacing:2px;
+ color:var(--muted);
+ padding:8px;
 }
 .status{
  display:flex;
@@ -83,7 +92,6 @@ header{
  background:#ffffff0b;
  padding:7px 10px;
  border-radius:20px;
- cursor:pointer;
  font-weight:bold;
 }
 .panel{
@@ -91,7 +99,69 @@ header{
  border:1px solid #a87fc52c;
  border-radius:15px;
  margin:9px 10px;
+ padding:14px;
+}
+h2{
+ font-size:22px;
+ text-align:center;
+}
+h3{
+ margin:0 0 10px;
+ font-size:12px;
+ letter-spacing:1.6px;
+ color:#e4c6f7;
+}
+button{
+ border:0;
+ border-radius:10px;
  padding:12px;
+ background:linear-gradient(130deg,#a335bd,#7431ae);
+ color:white;
+ font-size:13px;
+ font-weight:bold;
+ cursor:pointer;
+ touch-action:manipulation;
+}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:default}
+input{
+ background:#120a2080;
+ color:white;
+ border:1px solid #ffffff25;
+ border-radius:14px;
+ padding:13px;
+ font-size:16px;
+ min-width:0;
+ width:100%;
+}
+input[type=checkbox]{width:auto}
+.muted{
+ color:var(--muted);
+ font-size:12px;
+ line-height:1.5;
+}
+.auth{
+ padding:15px 20px;
+}
+.auth input{
+ margin:6px 0 12px;
+}
+.auth button{
+ width:100%;
+ margin-top:10px;
+ padding:15px;
+}
+.auth label{
+ font-size:13px;
+}
+.secondary{
+ background:#ffffff10;
+ border:1px solid #ffffff25;
+}
+#authStatus{
+ color:var(--pink);
+ text-align:center;
+ overflow-wrap:anywhere;
 }
 .player{
  display:flex;
@@ -116,12 +186,6 @@ header{
  background:radial-gradient(circle,#171020 10%,#ff71c8 15%,#9c278d 80%);
 }
 .track{flex:1;min-width:0}
-.track strong{font-size:14px}
-.muted{
- color:var(--muted);
- font-size:11px;
- line-height:1.5;
-}
 .equalizer{
  display:flex;
  align-items:flex-end;
@@ -133,29 +197,10 @@ header{
  border-radius:2px;
  background:linear-gradient(var(--pink),#8d54dc);
 }
-h3{
- margin:0 0 10px;
- font-size:12px;
- letter-spacing:1.6px;
- color:#e4c6f7;
-}
-button{
- border:0;
- border-radius:10px;
- padding:11px;
- background:linear-gradient(130deg,#a335bd,#7431ae);
- color:white;
- font-size:13px;
- font-weight:bold;
- cursor:pointer;
- touch-action:manipulation;
-}
-button:active{transform:scale(.97)}
-button:disabled{opacity:.45}
 .chat{
- height:clamp(145px,23dvh,230px);
+ height:clamp(170px,26dvh,270px);
  overflow-y:auto;
- font-size:13px;
+ font-size:14px;
  line-height:1.5;
 }
 .message{
@@ -166,19 +211,15 @@ button:disabled{opacity:.45}
  overflow-wrap:anywhere;
 }
 .avatar{
- width:25px;
- height:25px;
+ width:27px;
+ height:27px;
  flex-shrink:0;
  border-radius:50%;
  background:#70448e;
- color:white;
  display:grid;
  place-items:center;
- font-size:11px;
+ font-size:12px;
  font-weight:bold;
-}
-.message:nth-child(even) .avatar{
- background:#a63d87;
 }
 .username{
  color:var(--cyan);
@@ -187,27 +228,13 @@ button:disabled{opacity:.45}
 .message:nth-child(even) .username{
  color:#ff9bdc;
 }
-.system{
- color:#ffb6e2;
- font-style:italic;
-}
 .composer{
  display:flex;
  gap:7px;
  margin-top:8px;
 }
-input{
- background:#120a2080;
- color:white;
- border:1px solid #ffffff25;
- border-radius:20px;
- padding:10px 13px;
- font-size:16px;
- min-width:0;
- width:100%;
-}
 .composer button{
- width:42px;
+ width:45px;
  border-radius:50%;
  flex-shrink:0;
 }
@@ -216,14 +243,8 @@ input{
  align-items:center;
  gap:10px;
  background:linear-gradient(110deg,#5b225c,#302047);
- border-color:#c25ca35c;
 }
-.free .gift{font-size:29px}
 .free .info{flex:1}
-.free strong{font-size:12px}
-.free button{
- background:linear-gradient(130deg,#f354ba,#a335b1);
-}
 .bar{
  display:grid;
  grid-template-columns:repeat(4,minmax(0,1fr));
@@ -233,11 +254,11 @@ input{
  background:linear-gradient(145deg,#48235d,#241435);
  border:1px solid #a87fc54d;
  border-radius:12px;
- padding:9px 3px;
+ padding:10px 3px;
  text-align:center;
  min-width:0;
 }
-.drink .art{
+.art{
  height:49px;
  display:flex;
  align-items:center;
@@ -249,7 +270,7 @@ input{
 }
 .drinkname{
  font-size:11px;
- height:29px;
+ height:30px;
  display:flex;
  align-items:center;
  justify-content:center;
@@ -278,21 +299,15 @@ nav{
 }
 nav button{
  background:transparent;
- font-size:10px;
+ font-size:11px;
  padding:7px 2px;
  flex:1;
  color:#baa6cc;
 }
-nav svg{
+nav button span{
  display:block;
- width:23px;
- height:23px;
- margin:0 auto 5px;
- fill:none;
- stroke:currentColor;
- stroke-width:1.7;
- stroke-linecap:round;
- stroke-linejoin:round;
+ font-size:24px;
+ margin-bottom:5px;
 }
 nav button.active{
  color:var(--pink);
@@ -326,168 +341,10 @@ dialog{
  border-radius:20px;
  padding:20px;
 }
-dialog::backdrop{
- background:#000b;
-}
+dialog::backdrop{background:#000b}
 dialog button{
  width:100%;
  margin-top:8px;
-}
-
-/* PINK BUNNY EXTREME */
-
-#effect{
- display:none;
- position:fixed;
- inset:0;
- pointer-events:none;
- z-index:30;
- overflow:hidden;
- isolation:isolate;
-}
-#effect.on{
- display:block;
- background:
- radial-gradient(ellipse at 20% 30%,#ff00c999,transparent 55%),
- radial-gradient(ellipse at 80% 70%,#00ffcc99,transparent 55%);
- animation:bunnyTrip 3s ease-in-out infinite;
-}
-#effect.on::before{
- content:'';
- position:absolute;
- inset:-60%;
- background:repeating-radial-gradient(
- circle,
- transparent 0px 30px,
- #ff62dd55 40px,
- #9933ff55 55px,
- transparent 85px
- );
- animation:bunnyWaves 4s ease-in-out infinite alternate;
-}
-#effect.on::after{
- content:'';
- position:absolute;
- inset:-70%;
- background:conic-gradient(
- from 0deg,
- #ff00aa55,
- #6622ff55,
- #00ddff55,
- #00ffaa55,
- #ffcc0055,
- #ff00aa55
- );
- animation:bunnySpiral 5s linear infinite;
-}
-#bunnyTunnel{
- position:absolute;
- inset:-40%;
- background:repeating-radial-gradient(
- ellipse,
- transparent 0px,
- #00eaff33 40px,
- #ff00bb44 75px,
- transparent 120px
- );
- animation:tunnelZoom 4s ease-in-out infinite alternate;
-}
-#bunnyAurora{
- position:absolute;
- inset:-60%;
- background:conic-gradient(
- from 45deg,
- transparent,
- #00ffcc55,
- transparent,
- #ff00dd55,
- transparent,
- #7733ff55,
- transparent
- );
- animation:auroraSpin 7s linear infinite;
-}
-#bunnyTitle{
- position:absolute;
- z-index:3;
- top:35%;
- left:0;
- width:100%;
- text-align:center;
- font-size:clamp(30px,10vw,65px);
- font-weight:900;
- font-style:italic;
- color:#fff;
- text-shadow:
- 0 0 10px #fff,
- 0 0 25px #ff00bb,
- 0 0 45px #a600ff;
-}
-#effect.on #bunnyTitle{
- animation:bunnyTitle 15s ease forwards;
-}
-#bunnyTitle span{
- display:block;
- font-size:80px;
- margin-bottom:12px;
-}
-body:has(#effect.on) .panel,
-body:has(#effect.on) .drink,
-body:has(#effect.on) nav{
- animation:bunnyGlow 3s ease-in-out infinite;
-}
-body:has(#effect.on) header{
- animation:bunnyHeader 4s ease-in-out infinite;
-}
-@keyframes bunnyTrip{
- 0%,100%{
-  opacity:.45;
-  filter:hue-rotate(0deg);
- }
- 50%{
-  opacity:.65;
-  filter:hue-rotate(180deg);
- }
-}
-@keyframes bunnyWaves{
- from{transform:rotate(0deg) scale(.8)}
- to{transform:rotate(90deg) scale(1.5)}
-}
-@keyframes bunnySpiral{
- from{transform:rotate(0deg)}
- to{transform:rotate(-360deg)}
-}
-@keyframes tunnelZoom{
- from{transform:scale(.7)}
- to{transform:scale(1.7)}
-}
-@keyframes auroraSpin{
- from{transform:rotate(0deg)}
- to{transform:rotate(360deg)}
-}
-@keyframes bunnyTitle{
- 0%{opacity:0;transform:scale(.6)}
- 10%{opacity:1;transform:scale(1)}
- 35%{opacity:1;transform:scale(1.1)}
- 60%,100%{opacity:0;transform:scale(1.3)}
-}
-@keyframes bunnyGlow{
- 0%,100%{box-shadow:0 0 15px #ff00bb}
- 50%{box-shadow:0 0 32px #00ffcc}
-}
-@keyframes bunnyHeader{
- 0%,100%{filter:hue-rotate(0deg)}
- 50%{filter:hue-rotate(150deg)}
-}
-#stopEffect{
- display:none;
- position:fixed;
- top:15px;
- right:15px;
- z-index:40;
- background:#21132f;
- border:1px solid #ffb6e2;
- box-shadow:0 0 15px #0008;
 }
 #djToggle{
  position:absolute;
@@ -498,9 +355,7 @@ body:has(#effect.on) header{
  background:#21132fbb;
  border:1px solid #ffffff40;
 }
-#djPanel input{
- margin:10px 0;
-}
+#djPanel input{margin:10px 0}
 .djControls{
  display:flex;
  gap:6px;
@@ -511,7 +366,6 @@ body:has(#effect.on) header{
  font-size:11px;
 }
 #youtubeBox{
- display:none;
  position:relative;
  z-index:31;
  margin:9px 10px;
@@ -524,53 +378,6 @@ body:has(#effect.on) header{
  width:100%;
  height:230px;
 }
-#djStatus{
- font-size:12px;
- color:#d5b9e8;
- margin:10px 0;
-}
-#handsOverlay{
- display:none;
- position:fixed;
- inset:0;
- background:#10091cee;
- z-index:100;
- align-items:center;
- justify-content:center;
- flex-direction:column;
- text-align:center;
- padding:25px;
-}
-#handsOverlay.active{
- display:flex;
-}
-#handsButton{
- background:linear-gradient(135deg,#e83caf,#7238dc);
- border:2px solid #ffb5eb;
- border-radius:30px;
- padding:35px;
- font-size:30px;
- box-shadow:0 0 35px #d43baf66;
-}
-#handsCountdown{
- font-size:55px;
- font-weight:bold;
- margin:20px;
-}
-#handsProgress{
- height:7px;
- width:85%;
- max-width:350px;
- background:#ffffff22;
- border-radius:10px;
- overflow:hidden;
- margin-top:20px;
-}
-#handsProgressBar{
- height:100%;
- width:100%;
- background:#ff75d4;
-}
 #pointsBox{
  text-align:center;
  padding:15px;
@@ -580,34 +387,95 @@ body:has(#effect.on) header{
 }
 #pointsValue{
  font-size:30px;
- color:#ffda83;
+ color:var(--gold);
  font-weight:bold;
 }
-@media(prefers-reduced-motion:reduce){
- *,*::before,*::after{
- animation:none!important;
- }
- #effect.on::before,
- #effect.on::after,
- #bunnyTitle,
- #bunnyTunnel,
- #bunnyAurora{
+#effect{
  display:none;
- }
- #effect.on{
- opacity:.2;
- }
+ position:fixed;
+ inset:0;
+ pointer-events:none;
+ z-index:30;
+ overflow:hidden;
+}
+#effect.on{
+ display:block;
+ background:
+ radial-gradient(ellipse at 20% 30%,#ff00c999,transparent 55%),
+ radial-gradient(ellipse at 80% 70%,#00ffcc99,transparent 55%);
+ animation:bunnyTrip 3s ease-in-out infinite;
+}
+#effect.on::before{
+ content:'';
+ position:absolute;
+ inset:-60%;
+ background:repeating-radial-gradient(circle,transparent 0px 30px,#ff62dd55 40px,#9933ff55 55px,transparent 85px);
+ animation:bunnyWaves 4s ease-in-out infinite alternate;
+}
+#effect.on::after{
+ content:'';
+ position:absolute;
+ inset:-70%;
+ background:conic-gradient(#ff00aa55,#6622ff55,#00ddff55,#00ffaa55,#ffcc0055,#ff00aa55);
+ animation:bunnySpiral 5s linear infinite;
+}
+#bunnyTitle{
+ position:absolute;
+ z-index:3;
+ top:35%;
+ width:100%;
+ text-align:center;
+ font-size:clamp(30px,10vw,65px);
+ font-weight:900;
+ font-style:italic;
+ text-shadow:0 0 10px #fff,0 0 25px #ff00bb,0 0 45px #a600ff;
+}
+#bunnyTitle span{
+ display:block;
+ font-size:80px;
+}
+body:has(#effect.on) .panel,
+body:has(#effect.on) nav{
+ animation:bunnyGlow 3s ease-in-out infinite;
+}
+@keyframes bunnyTrip{
+ 0%,100%{opacity:.45;filter:hue-rotate(0deg)}
+ 50%{opacity:.65;filter:hue-rotate(180deg)}
+}
+@keyframes bunnyWaves{
+ from{transform:rotate(0deg) scale(.8)}
+ to{transform:rotate(90deg) scale(1.5)}
+}
+@keyframes bunnySpiral{
+ from{transform:rotate(0deg)}
+ to{transform:rotate(-360deg)}
+}
+@keyframes bunnyGlow{
+ 0%,100%{box-shadow:0 0 15px #ff00bb}
+ 50%{box-shadow:0 0 32px #00ffcc}
+}
+#stopEffect{
+ position:fixed;
+ top:15px;
+ right:15px;
+ z-index:40;
+ background:#21132f;
+ border:1px solid #ffb6e2;
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important}
+ #effect.on::before,#effect.on::after,#bunnyTitle{display:none}
+ #effect.on{opacity:.2}
 }
 </style>
 </head>
 
 <body>
-
 <div class="app">
 
 <header>
 
-<svg class="landscape" viewBox="0 0 540 155" preserveAspectRatio="xMidYMid slice">
+<svg class="landscape" viewBox="0 0 540 165" preserveAspectRatio="xMidYMid slice">
 <defs>
 <linearGradient id="sea" x2="0" y2="1">
 <stop stop-color="#59326f"/>
@@ -618,359 +486,302 @@ body:has(#effect.on) header{
 <stop offset=".5" stop-color="#b05fc9"/>
 <stop offset="1" stop-color="#482260"/>
 </radialGradient>
-<clipPath id="ballclip">
-<circle cx="453" cy="48" r="36"/>
-</clipPath>
 </defs>
 
 <circle cx="350" cy="105" r="38" fill="#ffc47d" opacity=".8"/>
-<path d="M0 111H540V155H0Z" fill="url(#sea)"/>
-
-<g stroke="#ffb5cf" opacity=".3">
-<path d="M0 120H540M80 130H410M140 140H470"/>
-</g>
-
-<circle cx="453" cy="48" r="36" fill="url(#ball)" opacity=".8"/>
-
-<g clip-path="url(#ballclip)" stroke="#f6caff" stroke-width=".8" fill="none" opacity=".7">
+<path d="M0 111H540V165H0Z" fill="url(#sea)"/>
+<circle cx="453" cy="48" r="36" fill="url(#ball)"/>
+<g stroke="#f6caff" stroke-width=".8" fill="none">
 <ellipse cx="453" cy="48" rx="14" ry="36"/>
 <ellipse cx="453" cy="48" rx="27" ry="36"/>
-<path d="M415 48H491M415 34Q453 44 491 34M415 62Q453 52 491 62M423 20Q453 30 483 20M423 76Q453 66 483 76"/>
+<path d="M417 48H489M420 34Q453 44 486 34M420 62Q453 52 486 62"/>
 </g>
 
 <g fill="#170e2e">
-<path d="M15 155Q47 75 40 33L48 33Q59 88 31 155Z"/>
+<path d="M15 165Q47 75 40 33L48 33Q59 88 31 165Z"/>
 <path d="M44 37Q8 5 0 35Q20 24 44 37M44 37Q12 30 3 62Q25 43 44 37M44 37Q25 0 55 0Q41 17 44 37M44 37Q75 1 98 21Q65 18 44 37M44 37Q87 23 98 55Q75 36 44 37M44 37Q63 43 68 75Q48 52 44 37"/>
-<path d="M520 155Q492 90 500 65L506 65Q502 104 534 155Z"/>
+<path d="M520 165Q492 90 500 65L506 65Q502 104 534 165Z"/>
 <path d="M503 68Q465 42 451 63Q480 54 503 68M503 68Q478 61 465 93Q485 76 503 68M503 68Q489 29 517 35Q502 50 503 68M503 68Q526 36 540 49Q521 53 503 68M503 68Q533 59 540 88Q522 70 503 68"/>
 </g>
-
-<path d="M0 148Q100 135 180 150T360 145T540 148V155H0Z" fill="#180e2d"/>
-
 </svg>
 
-<button id="djToggle" onclick="openDJ()">
-🎧 DJ
-</button>
+<button id="djToggle" onclick="openDJ()" hidden>🎧 DJ</button>
 
 <div class="brand">
- <div class="logo">Adriatik</div>
- <div class="subtitle">VIRTUAL DISCO CLUB</div>
- <div class="tagline">La notte è ancora nostra.</div>
+<div class="logo">Adriatik</div>
+<div class="subtitle">VIRTUAL DISCO CLUB</div>
+<div class="tagline">La notte è ancora nostra.</div>
 </div>
 
 </header>
 
+<div class="version">VERSIONE 4.0 • REAL CLUB</div>
+
+<section id="entry" class="auth">
+
+<div class="panel">
+
+<h2>Benvenuto all'Adriatik</h2>
+
+<p class="muted" style="text-align:center">
+Rivivi la magia delle discoteche anni '90.
+L'ingresso è gratuito. Riservato ai maggiorenni.
+</p>
+
+<form id="authForm">
+
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" placeholder="La tua email" required>
+
+<label for="password">Password</label>
+<input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="La tua password" required>
+
+<button type="submit">ENTRA IN DISCOTECA</button>
+
+<button type="button" class="secondary" id="signup">
+CREA UN ACCOUNT
+</button>
+
+</form>
+
+<form id="profileForm" hidden>
+
+<h3>CREA IL TUO PROFILO</h3>
+
+<input id="nickname" minlength="3" maxlength="24" placeholder="Scegli il tuo nickname" required>
+
+<label>
+<input type="checkbox" id="adult" required>
+Confermo di avere almeno 18 anni.
+</label>
+
+<button type="submit">ENTRA IN PISTA</button>
+
+</form>
+
+<p id="authStatus" role="status">Connessione in corso...</p>
+
+<button id="entryLogout" class="secondary" hidden>Esci</button>
+
+</div>
+
+</section>
+
+<div id="club" hidden>
+
 <div class="status">
- <span class="live">● DEMO</span>
- <span>👥 4 in pista</span>
- <button class="credits" onclick="showPage('wallet')">
- ◉ <span id="balance">350</span> crediti ＋
- </button>
+<span class="live" id="clubStatus">● CLUB</span>
+<span>👥 <span id="onlineCount">0</span> in pista</span>
+<button class="credits" onclick="showPage('wallet')">
+◉ <span id="balance">0</span>
+</button>
+</div>
+
+<div class="panel" style="display:flex;justify-content:space-between;align-items:center">
+<span>👤 <strong id="myName"></strong></span>
+<button id="logout" class="secondary">Esci</button>
 </div>
 
 <div class="panel player">
 
- <div class="vinyl"></div>
+<div class="vinyl"></div>
 
- <div class="track">
-  <strong id="trackTitle">Dance anni '90</strong>
-  <div class="muted" id="trackStatus">
-   Nessuna playlist caricata
-  </div>
- </div>
+<div class="track">
+<strong>Dance anni '90</strong>
+<div class="muted" id="trackStatus">Nessuna playlist caricata</div>
+</div>
 
- <div class="equalizer">
- <i style="height:10px"></i>
- <i style="height:19px"></i>
- <i style="height:13px"></i>
- <i style="height:28px"></i>
- <i style="height:22px"></i>
- <i style="height:15px"></i>
- <i style="height:8px"></i>
- </div>
+<div class="equalizer">
+<i style="height:10px"></i>
+<i style="height:19px"></i>
+<i style="height:13px"></i>
+<i style="height:28px"></i>
+<i style="height:22px"></i>
+<i style="height:15px"></i>
+</div>
 
 </div>
 
-<div id="youtubeBox">
- <div id="youtubePlayer"></div>
+<div id="youtubeBox" hidden>
+<div id="youtubePlayer"></div>
 </div>
 
 <section id="home" class="page active">
 
- <div class="panel">
+<div class="panel">
 
-  <h3>CHAT DELLA PISTA</h3>
+<h3>CHAT DELLA PISTA</h3>
 
-  <div class="chat" id="chat"></div>
+<div class="chat" id="chat"></div>
 
-  <form class="composer" id="chatForm">
-   <input id="message"
-   placeholder="Scrivi un messaggio..."
-   maxlength="300"
-   autocomplete="off">
-   <button type="submit" aria-label="Invia messaggio">➤</button>
-  </form>
+<form class="composer" id="chatForm">
+<input id="message" maxlength="300" autocomplete="off" placeholder="Scrivi un messaggio...">
+<button type="submit" aria-label="Invia">➤</button>
+</form>
 
- </div>
+</div>
 
- <div class="panel free">
-  <div class="gift">🎁</div>
+<div class="panel free">
+<div style="font-size:30px">🎁</div>
+<div class="info">
+<strong>Il tuo chupito omaggio!</strong>
+<div class="muted">Disponibile prossimamente</div>
+</div>
+<button disabled>Offri</button>
+</div>
 
-  <div class="info">
-   <strong>Il tuo chupito omaggio!</strong>
-   <div class="muted">Da offrire durante la live</div>
-  </div>
-
-  <button id="freeButton" onclick="freeGift()">
-   Offri
-  </button>
-
- </div>
-
- <div class="panel">
-  <h3>VIRTUAL BAR</h3>
-  <div class="bar" id="bar"></div>
- </div>
+<div class="panel">
+<h3>VIRTUAL BAR</h3>
+<div class="bar" id="bar"></div>
+<p class="muted">Acquisti temporaneamente disabilitati.</p>
+</div>
 
 </section>
 
 <section id="people" class="page">
- <div class="panel">
-  <h3>PRESENTI IN PISTA</h3>
-  <p class="muted">Profili dimostrativi</p>
-  <div id="peopleList"></div>
- </div>
+<div class="panel">
+<h3>PRESENTI IN PISTA</h3>
+<div id="peopleList"></div>
+</div>
 </section>
 
 <section id="gifts" class="page">
- <div class="panel">
-  <h3>OFFRI UN REGALO</h3>
-  <div class="bar" id="giftBar"></div>
- </div>
+<div class="panel">
+<h3>OFFRI UN REGALO</h3>
+<div class="bar" id="giftBar"></div>
+<p class="muted">I regali saranno attivati dopo il collaudo.</p>
+</div>
 </section>
 
 <section id="private" class="page">
- <div class="panel">
-  <h3>MESSAGGI PRIVATI</h3>
-  <p class="muted">
-   Le conversazioni private saranno disponibili
-   dopo il collegamento al database.
-  </p>
- </div>
+<div class="panel">
+<h3>MESSAGGI PRIVATI</h3>
+<p class="muted">Funzionalità in preparazione.</p>
+</div>
 </section>
 
 <section id="wallet" class="page">
 
- <div class="panel">
+<div class="panel">
 
-  <h3>ADRIATIK WALLET</h3>
+<h3>ADRIATIK WALLET</h3>
 
-  <div class="wallet-total">
-   ◉ <span id="walletBalance">350</span>
-   <div class="muted">CREDITI DISPONIBILI</div>
-  </div>
+<div class="wallet-total">
+◉ <span id="walletBalance">0</span>
+<div class="muted">CREDITI DISPONIBILI</div>
+</div>
 
-  <div class="pack">
-   <strong>500 crediti</strong>
-   <button onclick="recharge(500)">5,00 €</button>
-  </div>
+<div class="pack">
+<strong>500 crediti</strong>
+<button disabled>5,00 €</button>
+</div>
 
-  <div class="pack">
-   <strong>1.000 crediti</strong>
-   <button onclick="recharge(1000)">10,00 €</button>
-  </div>
+<div class="pack">
+<strong>1.000 crediti</strong>
+<button disabled>10,00 €</button>
+</div>
 
-  <div class="pack">
-   <strong>2.000 crediti</strong>
-   <button onclick="recharge(2000)">20,00 €</button>
-  </div>
+<div class="pack">
+<strong>2.000 crediti</strong>
+<button disabled>20,00 €</button>
+</div>
 
-  <p class="muted">
-   💳 Ricariche dimostrative. Nessun addebito reale.
-  </p>
+<p class="muted">Ricariche non ancora attive.</p>
 
-  <div id="pointsBox">
-   <div class="muted">I TUOI PUNTI PISTA</div>
-   <div id="pointsValue">0</div>
-   <div class="muted">
-    Guadagnali durante le serate!
-   </div>
-  </div>
+<div id="pointsBox">
+<div class="muted">I TUOI PUNTI PISTA</div>
+<div id="pointsValue">0</div>
+<div class="muted">Guadagnali durante le prossime serate!</div>
+</div>
 
- </div>
-
+</div>
 </section>
 
 <nav>
 
 <button class="active" data-page="home" onclick="showPage('home')">
-<svg viewBox="0 0 24 24">
-<path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/>
-</svg>
-Pista
+<span>⌂</span>Pista
 </button>
 
 <button data-page="people" onclick="showPage('people')">
-<svg viewBox="0 0 24 24">
-<circle cx="9" cy="7" r="4"/>
-<path d="M2 21V18Q2 12 9 12T16 18V21ZM17 3Q24 7 17 11M18 14Q23 14 23 21"/>
-</svg>
-Presenti
+<span>👥</span>Presenti
 </button>
 
 <button data-page="gifts" onclick="showPage('gifts')">
-<svg viewBox="0 0 24 24">
-<path d="M3 10H21V22H3ZM1 6H23V10H1ZM12 6V22M12 6C1 6 5-5 12 6M12 6C23 6 19-5 12 6"/>
-</svg>
-Offri
+<span>🎁</span>Offri
 </button>
 
 <button data-page="private" onclick="showPage('private')">
-<svg viewBox="0 0 24 24">
-<rect x="2" y="4" width="20" height="16" rx="3"/>
-<path d="M3 6L12 13L21 6"/>
-</svg>
-Privati
+<span>✉</span>Privati
 </button>
 
 <button data-page="wallet" onclick="showPage('wallet')">
-<svg viewBox="0 0 24 24">
-<ellipse cx="12" cy="5" rx="9" ry="3"/>
-<path d="M3 5V11C3 15 21 15 21 11V5M3 11V17C3 21 21 21 21 17V11"/>
-</svg>
-Crediti
+<span>◉</span>Crediti
 </button>
 
 </nav>
 
 </div>
+</div>
 
-<dialog id="giftDialog">
+<dialog id="djPanel">
 
- <h3 id="giftTitle"></h3>
- <p>A chi vuoi offrirlo?</p>
+<h3>🎧 DJ CONTROL</h3>
 
- <div id="recipients"></div>
+<p class="muted">Pannello amministratore</p>
 
- <button onclick="document.getElementById('giftDialog').close()">
- Annulla
- </button>
+<label for="youtubeLink">Link YouTube o playlist</label>
+
+<input id="youtubeLink" placeholder="Incolla il link di YouTube">
+
+<button onclick="loadMusic()">PUBBLICA PLAYLIST</button>
+
+<div class="djControls">
+<button onclick="musicCommand('previousVideo')">⏮ Prec.</button>
+<button onclick="musicCommand('playVideo')">▶ Play</button>
+<button onclick="musicCommand('pauseVideo')">⏸ Pausa</button>
+<button onclick="musicCommand('nextVideo')">⏭ Succ.</button>
+</div>
+
+<p class="muted">I comandi di riproduzione agiscono sul tuo lettore.</p>
+
+<p id="djStatus" class="muted"></p>
+
+<hr style="border:0;border-top:1px solid #ffffff22">
+
+<h3>ANIMAZIONE DELLA PISTA</h3>
+
+<button disabled>🙌 SU LE MANI!</button>
+
+<p class="muted">Evento condiviso in preparazione.</p>
+
+<button onclick="testPink()">🐰 Test effetto Pink Bunny</button>
+
+<button class="secondary" onclick="document.getElementById('djPanel').close()">
+Chiudi DJ Control
+</button>
 
 </dialog>
 
 <div id="effect" aria-hidden="true">
- <div id="bunnyTunnel"></div>
- <div id="bunnyAurora"></div>
- <div id="bunnyTitle">
-  <span>🐰</span>
-  PINK BUNNY
- </div>
+<div id="bunnyTitle">
+<span>🐰</span>
+PINK BUNNY
+</div>
 </div>
 
-<button id="stopEffect" onclick="stopPink()">
- ✕ Interrompi effetto
+<button id="stopEffect" onclick="stopPink()" hidden>
+✕ Interrompi effetto
 </button>
-
-<dialog id="djPanel">
-
- <h3>🎧 DJ CONTROL</h3>
-
- <p class="muted">
- Pannello amministratore dimostrativo.
- </p>
-
- <label for="youtubeLink">Link YouTube o playlist</label>
-
- <input id="youtubeLink"
- placeholder="Incolla il link di YouTube">
-
- <button onclick="loadMusic()">
- Carica musica
- </button>
-
- <div class="djControls">
-
-  <button onclick="musicCommand('previousVideo')">
-   ⏮ Prec.
-  </button>
-
-  <button onclick="musicCommand('playVideo')">
-   ▶ Play
-  </button>
-
-  <button onclick="musicCommand('pauseVideo')">
-   ⏸ Pausa
-  </button>
-
-  <button onclick="musicCommand('nextVideo')">
-   ⏭ Succ.
-  </button>
-
- </div>
-
- <div id="djStatus">
- Nessuna playlist caricata
- </div>
-
- <hr style="border:0;border-top:1px solid #ffffff22">
-
- <h3>ANIMAZIONE DELLA PISTA</h3>
-
- <button onclick="launchHands()"
- style="background:linear-gradient(130deg,#d537a4,#7431ae)">
- 🙌 SU LE MANI!
- </button>
-
- <p class="muted">
- 2 secondi per rispondere.
- 10 Punti Pista per ogni risposta valida.
- </p>
-
- <button onclick="testPink()">
- 🐰 Test effetto Pink Bunny
- </button>
-
- <button onclick="document.getElementById('djPanel').close()">
- Chiudi DJ Control
- </button>
-
-</dialog>
-
-<div id="handsOverlay">
-
- <div style="font-size:65px">🙌</div>
-
- <h2>SU LE MANI!</h2>
-
- <p>Premi subito e guadagna 10 punti!</p>
-
- <div id="handsCountdown">2</div>
-
- <button id="handsButton" onclick="handsResponse()">
- 🙌 SU LE MANI!
- </button>
-
- <div id="handsProgress">
-  <div id="handsProgressBar"></div>
- </div>
-
-</div>
 
 <script>
 
-const users=[
- 'Marco78',
- 'Sabrina82',
- 'Max76',
- 'Elisa77'
-];
+const el=id=>document.getElementById(id);
 
 const shot=`<svg viewBox="0 0 50 50">
 <path d="M10 7L15 44H35L40 7Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="2"/>
 <path d="M13 19L17 41H33L37 19Z" fill="#f3a332"/>
 <ellipse cx="25" cy="19" rx="12" ry="3" fill="#ffd47a"/>
-<path d="M15 12L19 37" stroke="#fff" opacity=".6" stroke-width="2"/>
 </svg>`;
 
 const beer=`<svg viewBox="0 0 50 50">
@@ -978,19 +789,13 @@ const beer=`<svg viewBox="0 0 50 50">
 <path d="M11 15L17 43H33L39 15Z" fill="#eeb43d"/>
 <path d="M10 8Q16 3 21 8Q27 2 32 8L40 7L39 17H11Z" fill="#fff3d4"/>
 <path d="M14 19L18 37" stroke="#fff" opacity=".5" stroke-width="2"/>
-<g fill="#ffe5a0">
-<circle cx="25" cy="26" r="1.5"/>
-<circle cx="30" cy="34" r="1.5"/>
-<circle cx="22" cy="39" r="1"/>
-</g>
 </svg>`;
 
 const blue=`<svg viewBox="0 0 50 50">
-<circle cx="40" cy="9" r="8" fill="#ffda59" stroke="#fff1a0"/>
+<circle cx="40" cy="9" r="8" fill="#ffda59"/>
 <path d="M4 10H46L25 31Z" fill="#43c6f5" stroke="#c8f7ff" stroke-width="2"/>
 <path d="M25 31V45M13 46H37" stroke="#c8f7ff" stroke-width="2.5"/>
 <path d="M10 15H39L25 28Z" fill="#168be8"/>
-<path d="M13 13L25 25" stroke="#baf7ff" stroke-width="2"/>
 </svg>`;
 
 const pink=`<svg viewBox="0 0 50 50">
@@ -1007,358 +812,77 @@ const pink=`<svg viewBox="0 0 50 50">
 </svg>`;
 
 const drinks=[
- {name:'Chupito',icon:shot,price:25},
- {name:'Birra',icon:beer,price:50},
- {name:'Angelo Azzurro',icon:blue,price:100},
- {name:'Pink Bunny',icon:pink,price:200}
+{name:'Chupito',icon:shot,price:25},
+{name:'Birra',icon:beer,price:50},
+{name:'Angelo Azzurro',icon:blue,price:100},
+{name:'Pink Bunny',icon:pink,price:200}
 ];
 
-let balance=350;
-let freeAvailable=true;
-let selected=null;
-let effectTimer;
-let pistaPoints=0;
-
-function readLocal(key,fallback){
- try{
-  return localStorage.getItem(key)??fallback;
- }catch{
-  return fallback;
- }
-}
-
-function saveLocal(key,value){
- try{
-  localStorage.setItem(key,value);
- }catch{}
-}
-
-balance=Math.max(
- 0,
- Number(readLocal('adriatikDemoBalance',350))||0
-);
-
-pistaPoints=Math.max(
- 0,
- Number(readLocal('adriatikPistaPoints',0))||0
-);
-
-freeAvailable=readLocal(
- 'adriatikDemoFree','true'
-)==='true';
-
-function updateBalance(){
-
- document.getElementById('balance')
- .textContent=balance;
-
- document.getElementById('walletBalance')
- .textContent=balance;
-
- document.getElementById('pointsValue')
- .textContent=pistaPoints;
-
- saveLocal('adriatikDemoBalance',balance);
- saveLocal('adriatikPistaPoints',pistaPoints);
- saveLocal('adriatikDemoFree',freeAvailable);
-
- document.getElementById('freeButton')
- .disabled=!freeAvailable;
-
- document.getElementById('freeButton')
- .textContent=freeAvailable?'Offri':'Usato';
-}
-
-function showPage(id){
-
- document.querySelectorAll('.page')
- .forEach(p=>p.classList.remove('active'));
-
- document.getElementById(id)
- .classList.add('active');
-
- document.querySelectorAll('nav button')
- .forEach(b=>{
-  b.classList.toggle(
-   'active',b.dataset.page===id
-  );
- });
-
- window.scrollTo(0,0);
-}
-
 function renderBar(id){
-
- document.getElementById(id).innerHTML=
- drinks.map((d,i)=>`
-
- <button class="drink" onclick="chooseGift(${i})">
-
+ el(id).innerHTML=drinks.map(d=>`
+ <div class="drink">
  <div class="art">${d.icon}</div>
-
  <div class="drinkname">${d.name}</div>
-
  <div class="price">◉ ${d.price}</div>
-
- </button>
-
+ </div>
  `).join('');
 }
 
 renderBar('bar');
 renderBar('giftBar');
 
-document.getElementById('peopleList').innerHTML=
-users.map(u=>`
+function showPage(id){
+ document.querySelectorAll('.page').forEach(p=>{
+ p.classList.toggle('active',p.id===id);
+ });
+ document.querySelectorAll('nav button').forEach(b=>{
+ b.classList.toggle('active',b.dataset.page===id);
+ });
+ window.scrollTo(0,0);
+}
 
- <div class="person">
-
- <span>🟢 ${u}</span>
-
- <button onclick="showPage('gifts')">
- Offri
- </button>
-
- </div>
-
-`).join('');
-
-function addMessage(name,text,system=false){
-
- const chat=document.getElementById('chat');
-
+function addMessage(name,text){
  const line=document.createElement('div');
+ line.className='message';
 
- line.className=system?
- 'message system':'message';
-
- if(name){
-
-  const avatar=document.createElement('span');
-
-  avatar.className='avatar';
-
-  avatar.textContent=
-  name.slice(0,1).toUpperCase();
-
-  line.appendChild(avatar);
- }
+ const avatar=document.createElement('span');
+ avatar.className='avatar';
+ avatar.textContent=name.slice(0,1).toUpperCase();
 
  const content=document.createElement('div');
+ const username=document.createElement('span');
 
- if(name){
+ username.className='username';
+ username.textContent=name+': ';
 
-  const n=document.createElement('span');
-
-  n.className='username';
-
-  n.textContent=name+': ';
-
-  content.appendChild(n);
- }
-
- content.appendChild(
-  document.createTextNode(text)
- );
-
- line.appendChild(content);
-
- chat.appendChild(line);
-
- chat.scrollTop=chat.scrollHeight;
+ content.append(username,document.createTextNode(text));
+ line.append(avatar,content);
+ el('chat').append(line);
+ el('chat').scrollTop=el('chat').scrollHeight;
 }
 
-addMessage('Marco78','Che ricordi ragazzi! 😎');
-addMessage('Sabrina82','Riccione 1998 ❤️');
-addMessage('Max76','Alzate il volume! 🔥');
-addMessage('Elisa77',"Un tuffo negli anni '90!");
+/* EFFETTO PINK BUNNY */
 
-document.getElementById('chatForm')
-.addEventListener('submit',e=>{
-
- e.preventDefault();
-
- const input=document.getElementById('message');
-
- if(!input.value.trim())return;
-
- addMessage('Tu',input.value.trim());
-
- input.value='';
-});
-
-function chooseGift(i){
-
- selected={
-  ...drinks[i],
-  free:false
- };
-
- openGift();
-}
-
-function freeGift(){
-
- if(!freeAvailable)return;
-
- selected={
-  ...drinks[0],
-  price:0,
-  free:true
- };
-
- openGift();
-}
-
-function openGift(){
-
- document.getElementById('giftTitle')
- .textContent=
- selected.name+' · '+selected.price+' crediti';
-
- const recipients=
- document.getElementById('recipients');
-
- recipients.replaceChildren();
-
- const names=selected.free?
- users:['Me stesso',...users];
-
- names.forEach(name=>{
-
-  const button=document.createElement('button');
-
-  button.textContent=name;
-
-  button.onclick=()=>sendGift(name);
-
-  recipients.appendChild(button);
- });
-
- document.getElementById('giftDialog')
- .showModal();
-}
-
-function sendGift(name){
-
- if(!selected)return;
-
- if(balance<selected.price){
-  alert('Crediti insufficienti!');
-  return;
- }
-
- if(selected.free&&!freeAvailable)return;
-
- const euro=(selected.price/100)
- .toFixed(2).replace('.',',');
-
- if(selected.price>0 &&
- !confirm(
- 'Confermi '+selected.name+
- ' per '+selected.price+
- ' crediti (equivalenti a '+euro+
- ' €)? Operazione dimostrativa.'
- ))return;
-
- balance-=selected.price;
-
- if(selected.free){
-  freeAvailable=false;
- }
-
- updateBalance();
-
- if(selected.name==='Pink Bunny' &&
- name==='Me stesso'){
-
-  addMessage(
-   '',
-   '🐰 Tu ti sei appena calato un Pink Bunny!',
-   true
-  );
-
-  if(confirm(
-   'Vuoi attivare 15 secondi di effetti visivi intensi in movimento? Puoi interromperli in qualsiasi momento.'
-  )){
-   startPink();
-  }
-
- }else if(name==='Me stesso'){
-
-  addMessage(
-   '',
-   'Hai scelto '+selected.name,
-   true
-  );
-
- }else{
-
-  addMessage(
-   '',
-   '🎁 Regalo dimostrativo inviato a '+name,
-   true
-  );
- }
-
- selected=null;
-
- document.getElementById('giftDialog')
- .close();
-
- showPage('home');
-}
-
-function recharge(amount){
-
- if(confirm(
- 'Aggiungere '+amount+
- ' crediti DEMO? Nessun addebito reale.'
- )){
-
-  balance+=amount;
-
-  updateBalance();
- }
-}
-
-/* PINK BUNNY EXTREME */
+let effectTimer;
 
 function startPink(){
-
  stopPink();
-
- const effect=document.getElementById('effect');
-
- void effect.offsetWidth;
-
- effect.classList.add('on');
-
- document.getElementById('stopEffect')
- .style.display='block';
-
+ el('effect').classList.add('on');
+ el('stopEffect').hidden=false;
  effectTimer=setTimeout(stopPink,15000);
 }
 
 function stopPink(){
-
  clearTimeout(effectTimer);
-
- document.getElementById('effect')
- .classList.remove('on');
-
- document.getElementById('stopEffect')
- .style.display='none';
+ el('effect').classList.remove('on');
+ el('stopEffect').hidden=true;
 }
 
 function testPink(){
-
- document.getElementById('djPanel').close();
-
- if(confirm(
- 'Avviare 15 secondi di effetti visivi intensi in movimento? Il test è gratuito.'
- )){
-  startPink();
+ if(!admin)return;
+ el('djPanel').close();
+ if(confirm('Avviare 15 secondi di effetti visivi in movimento? Puoi interromperli in qualsiasi momento.')){
+ startPink();
  }
 }
 
@@ -1366,350 +890,563 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')stopPink();
 });
 
-/* DJ CONTROL */
-
-function openDJ(){
-
- document.getElementById('djPanel')
- .showModal();
-}
+/* YOUTUBE */
 
 let youtubePlayer=null;
 let youtubeReady=false;
 let pendingMusic=null;
 let playerReady=false;
+let currentMusic=null;
 
 window.onYouTubeIframeAPIReady=function(){
-
  youtubeReady=true;
-
  if(pendingMusic){
-
-  const music=pendingMusic;
-
-  pendingMusic=null;
-
-  createYoutubePlayer(music);
+ const music=pendingMusic;
+ pendingMusic=null;
+ createYoutubePlayer(music);
  }
 };
 
 const youtubeScript=document.createElement('script');
+youtubeScript.src='https://www.youtube.com/iframe_api';
 
-youtubeScript.src=
-'https://www.youtube.com/iframe_api';
-
-youtubeScript.onerror=function(){
-
- document.getElementById('djStatus')
- .textContent='Impossibile collegarsi a YouTube.';
-
- document.getElementById('trackStatus')
- .textContent='Errore di collegamento a YouTube';
+youtubeScript.onerror=()=>{
+ el('trackStatus').textContent='YouTube non disponibile';
 };
 
 document.head.appendChild(youtubeScript);
 
 function parseYoutubeLink(value){
-
  try{
+ const url=new URL(value.trim());
 
-  const url=new URL(value.trim());
+ const allowed=[
+ 'youtube.com',
+ 'www.youtube.com',
+ 'm.youtube.com',
+ 'music.youtube.com',
+ 'youtu.be'
+ ];
 
-  const host=url.hostname.toLowerCase();
+ if(!allowed.includes(url.hostname.toLowerCase()))return null;
+ if(!['https:','http:'].includes(url.protocol))return null;
 
-  const allowed=[
-   'youtube.com',
-   'www.youtube.com',
-   'm.youtube.com',
-   'music.youtube.com',
-   'youtu.be'
-  ];
+ const playlist=url.searchParams.get('list');
 
-  if(!allowed.includes(host))return null;
+ if(playlist&&/^[A-Za-z0-9_-]+$/.test(playlist)){
+ return {type:'playlist',id:playlist};
+ }
 
-  if(url.protocol!=='https:' &&
-     url.protocol!=='http:')return null;
+ let video=url.searchParams.get('v');
 
-  const playlist=url.searchParams.get('list');
+ if(url.hostname==='youtu.be'){
+ video=url.pathname.split('/')[1];
+ }
 
-  if(playlist &&
-  /^[A-Za-z0-9_-]+$/.test(playlist)){
+ if(/^\/(shorts|live|embed)\//.test(url.pathname)){
+ video=url.pathname.split('/')[2];
+ }
 
-   return {
-    type:'playlist',
-    id:playlist
-   };
-  }
+ if(video&&/^[A-Za-z0-9_-]{11}$/.test(video)){
+ return {type:'video',id:video};
+ }
 
-  let video=url.searchParams.get('v');
-
-  if(host==='youtu.be'){
-
-   video=url.pathname.split('/')[1];
-  }
-
-  if(url.pathname.startsWith('/shorts/') ||
-     url.pathname.startsWith('/live/') ||
-     url.pathname.startsWith('/embed/')){
-
-   video=url.pathname.split('/')[2];
-  }
-
-  if(video &&
-  /^[A-Za-z0-9_-]{11}$/.test(video)){
-
-   return {
-    type:'video',
-    id:video
-   };
-  }
-
-  return null;
+ return null;
 
  }catch{
-
-  return null;
+ return null;
  }
 }
 
-function loadMusic(){
-
- const value=
- document.getElementById('youtubeLink').value;
-
- const music=parseYoutubeLink(value);
-
- if(!music){
-
-  alert('Inserisci un link YouTube valido.');
-
-  return;
- }
-
- document.getElementById('youtubeBox')
- .style.display='block';
-
- document.getElementById('djStatus')
- .textContent='Caricamento della musica...';
-
- document.getElementById('trackStatus')
- .textContent='Caricamento...';
-
- saveLocal('adriatikMusicLink',value);
-
- if(!youtubeReady){
-
-  pendingMusic=music;
-
- }else{
-
-  createYoutubePlayer(music);
- }
-
- document.getElementById('djPanel')
- .close();
-}
-
-function createYoutubePlayer(music){
-
+function applyMusic(value){
+ if(!value){
+ currentMusic=null;
+ pendingMusic=null;
  playerReady=false;
 
  if(youtubePlayer){
-
-  youtubePlayer.destroy();
+ youtubePlayer.destroy();
+ youtubePlayer=null;
  }
 
- document.getElementById('youtubeBox')
- .innerHTML='<div id="youtubePlayer"></div>';
+ el('youtubeBox').hidden=true;
+ el('trackStatus').textContent='Nessuna playlist caricata';
+ return;
+ }
+
+ const music=parseYoutubeLink(value);
+ if(!music)return;
+
+ const key=music.type+':'+music.id;
+
+ if(currentMusic===key)return;
+
+ currentMusic=key;
+ el('youtubeBox').hidden=false;
+ el('trackStatus').textContent='Caricamento musica...';
+
+ if(youtubeReady){
+ createYoutubePlayer(music);
+ }else{
+ pendingMusic=music;
+ }
+}
+
+function createYoutubePlayer(music){
+ playerReady=false;
+
+ if(youtubePlayer)youtubePlayer.destroy();
+
+ el('youtubeBox').innerHTML='<div id="youtubePlayer"></div>';
 
  const settings={
+ width:'100%',
+ height:'230',
+ playerVars:{
+ autoplay:0,
+ controls:1,
+ playsinline:1,
+ rel:0,
+ origin:location.origin
+ },
+ events:{
+ onReady:function(event){
+ playerReady=true;
 
-  width:'100%',
-  height:'230',
+ if(music.type==='playlist'){
+ event.target.cuePlaylist({
+ listType:'playlist',
+ list:music.id,
+ index:0
+ });
+ }
 
-  playerVars:{
-   autoplay:0,
-   controls:1,
-   playsinline:1,
-   rel:0,
-   origin:window.location.origin
-  },
-
-  events:{
-
-   onReady:function(event){
-
-    playerReady=true;
-
-    if(music.type==='playlist'){
-
-     event.target.cuePlaylist({
-      listType:'playlist',
-      list:music.id,
-      index:0
-     });
-    }
-
-    document.getElementById('djStatus')
-    .textContent='Musica caricata. Premi Play.';
-
-    document.getElementById('trackStatus')
-    .textContent='Premi Play nel lettore';
-   },
-
-   onStateChange:function(event){
-
-    if(event.data===1){
-
-     document.getElementById('trackStatus')
-     .textContent='In riproduzione su YouTube';
-
-    }else if(event.data===2){
-
-     document.getElementById('trackStatus')
-     .textContent='Musica in pausa';
-
-    }else if(event.data===0){
-
-     document.getElementById('trackStatus')
-     .textContent='Riproduzione terminata';
-    }
-   },
-
-   onError:function(){
-
-    document.getElementById('djStatus')
-    .textContent=
-    'Contenuto non disponibile. Prova un altro link.';
-
-    document.getElementById('trackStatus')
-    .textContent='Video non disponibile';
-   }
-  }
+ el('trackStatus').textContent='Premi Play nel lettore';
+ },
+ onStateChange:function(event){
+ if(event.data===1){
+ el('trackStatus').textContent='In riproduzione';
+ }else if(event.data===2){
+ el('trackStatus').textContent='Musica in pausa';
+ }
+ },
+ onError:function(){
+ el('trackStatus').textContent='Video non disponibile';
+ }
+ }
  };
 
  if(music.type==='video'){
-
-  settings.videoId=music.id;
+ settings.videoId=music.id;
  }
 
- youtubePlayer=new YT.Player(
-  'youtubePlayer',
-  settings
- );
+ youtubePlayer=new YT.Player('youtubePlayer',settings);
 }
 
 function musicCommand(command){
+ if(!admin)return;
 
- if(youtubePlayer &&
- playerReady &&
- typeof youtubePlayer[command]==='function'){
-
-  youtubePlayer[command]();
-
+ if(youtubePlayer&&playerReady&&typeof youtubePlayer[command]==='function'){
+ youtubePlayer[command]();
  }else{
-
-  alert('Carica prima una playlist.');
+ alert('Carica prima una playlist.');
  }
 }
 
-/* SU LE MANI */
+function openDJ(){
+ if(admin)el('djPanel').showModal();
+}
 
-let handsActive=false;
-let handsDeadline=0;
-let handsTimer=null;
+async function loadMusic(){
+ if(!admin)return;
 
-function launchHands(){
+ const value=el('youtubeLink').value.trim();
 
- if(handsActive)return;
+ if(!parseYoutubeLink(value)){
+ alert('Inserisci un link YouTube valido.');
+ return;
+ }
 
- document.getElementById('djPanel')
- .close();
+ el('djStatus').textContent='Salvataggio...';
 
+ const {data,error}=await db
+ .from('club_settings')
+ .update({
+ youtube_url:value,
+ updated_at:new Date().toISOString()
+ })
+ .eq('id',1)
+ .select('id')
+ .single();
+
+ if(error||!data){
+ el('djStatus').textContent=error?.message||'Operazione non autorizzata';
+ return;
+ }
+
+ applyMusic(value);
+ el('djStatus').textContent='Playlist pubblicata!';
+ el('djPanel').close();
+}
+
+/* SUPABASE */
+
+let db;
+let user=null;
+let admin=false;
+let channel=null;
+let refreshTimer=null;
+let version=0;
+let chatRequest=0;
+
+function status(text){
+ el('authStatus').textContent=text;
+}
+
+async function enter(session){
+
+ const v=++version;
+
+ clearInterval(refreshTimer);
+
+ if(channel){
+ const oldChannel=channel;
+ channel=null;
+ await db.removeChannel(oldChannel);
+ }
+
+ if(v!==version)return;
+
+ user=session?.user||null;
+ admin=false;
+
+ el('club').hidden=true;
+ el('entry').hidden=false;
+ el('djToggle').hidden=true;
+ el('entryLogout').hidden=!user;
+ el('authForm').hidden=!!user;
+ el('profileForm').hidden=true;
+
+ if(el('djPanel').open)el('djPanel').close();
+
+ el('chat').replaceChildren();
+ el('peopleList').replaceChildren();
+ el('onlineCount').textContent='0';
+
+ applyMusic(null);
  stopPink();
 
- handsActive=true;
-
- handsDeadline=performance.now()+2000;
-
- document.getElementById('handsOverlay')
- .classList.add('active');
-
- document.getElementById('handsCountdown')
- .textContent='2';
-
- document.getElementById('handsProgressBar')
- .style.width='100%';
-
- handsTimer=setInterval(()=>{
-
-  const remaining=
-  handsDeadline-performance.now();
-
-  if(remaining<=0){
-
-   finishHands(false);
-
-   return;
-  }
-
-  document.getElementById('handsCountdown')
-  .textContent=Math.ceil(remaining/1000);
-
-  document.getElementById('handsProgressBar')
-  .style.width=(remaining/2000*100)+'%';
-
- },30);
-}
-
-function handsResponse(){
-
- if(!handsActive)return;
-
- finishHands(
- performance.now()<handsDeadline
- );
-}
-
-function finishHands(success){
-
- if(!handsActive)return;
-
- handsActive=false;
-
- clearInterval(handsTimer);
-
- document.getElementById('handsOverlay')
- .classList.remove('active');
-
- if(success){
-
-  pistaPoints+=10;
-
-  updateBalance();
-
-  addMessage(
-   '',
-   '🙌 SU LE MANI! Hai guadagnato 10 Punti Pista!',
-   true
-  );
-
- }else{
-
-  addMessage(
-   '',
-   '⏱ Tempo scaduto! Riprova alla prossima occasione.',
-   true
-  );
+ if(!user){
+ status('');
+ return;
  }
 
+ status('Caricamento account...');
+
+ const {data:profile,error}=await db
+ .from('profiles')
+ .select('username')
+ .eq('id',user.id)
+ .maybeSingle();
+
+ if(v!==version)return;
+
+ if(error){
+ status(error.message);
+ return;
+ }
+
+ if(!profile){
+ el('profileForm').hidden=false;
+ status('Scegli il tuo nickname.');
+ return;
+ }
+
+ const role=await db.rpc('is_admin');
+
+ const wallet=await db
+ .from('wallets')
+ .select('credits,pista_points')
+ .eq('user_id',user.id)
+ .maybeSingle();
+
+ if(v!==version)return;
+
+ if(role.error||wallet.error||!wallet.data){
+ status(role.error?.message||wallet.error?.message||'Portafoglio non trovato.');
+ return;
+ }
+
+ admin=role.data===true;
+
+ el('balance').textContent=wallet.data.credits;
+ el('walletBalance').textContent=wallet.data.credits;
+ el('pointsValue').textContent=wallet.data.pista_points;
+
+ el('myName').textContent=profile.username;
+ el('djToggle').hidden=!admin;
+ el('entry').hidden=true;
+ el('club').hidden=false;
+
  showPage('home');
+
+ const activeChannel=db.channel('adriatik-pista',{
+ config:{presence:{key:user.id}}
+ });
+
+ channel=activeChannel;
+
+ activeChannel.on('presence',{event:'sync'},()=>{
+
+ if(v!==version)return;
+
+ const state=activeChannel.presenceState();
+
+ el('onlineCount').textContent=Object.keys(state).length;
+ el('peopleList').replaceChildren();
+
+ for(const entries of Object.values(state)){
+ const row=document.createElement('div');
+ row.className='person';
+ row.textContent='🟢 '+String(entries[0]?.nickname||'Utente');
+ el('peopleList').append(row);
+ }
+
+ });
+
+ activeChannel.on('postgres_changes',{
+ event:'INSERT',
+ schema:'public',
+ table:'messages'
+ },()=>refreshChat(v));
+
+ activeChannel.on('postgres_changes',{
+ event:'UPDATE',
+ schema:'public',
+ table:'club_settings'
+ },()=>refreshClub(v));
+
+ activeChannel.subscribe(async state=>{
+
+ if(state==='SUBSCRIBED'&&v===version){
+ await activeChannel.track({nickname:profile.username});
+ refreshChat(v);
+ refreshClub(v);
+ }
+
+ });
+
+ refreshChat(v);
+ refreshClub(v);
+
+ refreshTimer=setInterval(()=>{
+ refreshChat(v);
+ refreshClub(v);
+ },15000);
 }
 
-document.getElementById('youtubeLink').value=
-readLocal('adriatikMusicLink','');
+async function refreshChat(v){
 
-updateBalance();
+ const request=++chatRequest;
+
+ const {data,error}=await db
+ .from('messages')
+ .select('id,message,profiles(username)')
+ .order('id',{ascending:false})
+ .limit(80);
+
+ if(v!==version||request!==chatRequest)return;
+
+ if(error){
+ el('chat').textContent='Errore chat: '+error.message;
+ return;
+ }
+
+ el('chat').replaceChildren();
+
+ for(const message of data.reverse()){
+ addMessage(message.profiles?.username||'Utente',message.message);
+ }
+}
+
+async function refreshClub(v){
+
+ const {data,error}=await db
+ .from('club_settings')
+ .select('youtube_url,is_open')
+ .eq('id',1)
+ .single();
+
+ if(v!==version||error)return;
+
+ if(!el('djPanel').open){
+ el('youtubeLink').value=data.youtube_url||'';
+ }
+
+ applyMusic(data.youtube_url);
+}
+
+el('authForm').onsubmit=async e=>{
+
+ e.preventDefault();
+ if(!db)return;
+
+ status('Accesso in corso...');
+
+ try{
+
+ const {error}=await db.auth.signInWithPassword({
+ email:el('email').value.trim(),
+ password:el('password').value
+ });
+
+ if(error)status(error.message);
+
+ }catch(error){
+ status(error.message);
+ }
+
+};
+
+el('signup').onclick=async()=>{
+
+ if(!db||!el('authForm').reportValidity())return;
+
+ if(!confirm('Confermi di avere almeno 18 anni?'))return;
+
+ status('Registrazione in corso...');
+
+ try{
+
+ const {data,error}=await db.auth.signUp({
+ email:el('email').value.trim(),
+ password:el('password').value,
+ options:{
+ emailRedirectTo:location.origin+'/'
+ }
+ });
+
+ if(error){
+ status(error.message);
+ }else if(data.session){
+ status('Account creato.');
+ }else{
+ status('Controlla la tua email per confermare la registrazione.');
+ }
+
+ }catch(error){
+ status(error.message);
+ }
+
+};
+
+el('profileForm').onsubmit=async e=>{
+
+ e.preventDefault();
+
+ if(!user||!el('adult').checked)return;
+
+ const nickname=el('nickname').value.trim();
+
+ if(nickname.length<3||nickname.length>24){
+ status('Il nickname deve contenere da 3 a 24 caratteri.');
+ return;
+ }
+
+ const {error}=await db.from('profiles').insert({
+ id:user.id,
+ username:nickname
+ });
+
+ if(error){
+ status(error.message);
+ return;
+ }
+
+ const {data}=await db.auth.getSession();
+ enter(data.session);
+
+};
+
+async function logout(){
+
+ if(!db)return;
+
+ const {error}=await db.auth.signOut();
+
+ if(error)alert(error.message);
+
+}
+
+el('logout').onclick=logout;
+el('entryLogout').onclick=logout;
+
+el('chatForm').onsubmit=async e=>{
+
+ e.preventDefault();
+
+ const input=el('message');
+ const message=input.value.trim();
+
+ if(!user||!message)return;
+
+ const button=e.currentTarget.querySelector('button');
+ button.disabled=true;
+
+ try{
+
+ const {error}=await db.from('messages').insert({
+ user_id:user.id,
+ message:message
+ });
+
+ if(error){
+ alert(error.message);
+ return;
+ }
+
+ if(input.value.trim()===message)input.value='';
+
+ refreshChat(version);
+
+ }catch(error){
+ alert(error.message);
+ }finally{
+ button.disabled=false;
+ }
+
+};
+
+/* AVVIO ADRIATIK */
+
+try{
+
+ if(!window.supabase){
+ throw new Error('Impossibile caricare Supabase. Ricarica la pagina.');
+ }
+
+ db=window.supabase.createClient(
+ 'https://vueaoguqqjlxykjhbxon.supabase.co',
+ 'sb_publishable__TWqONAjZ5hvMWEdX3gvfQ_fsY7MRe9'
+ );
+
+ db.auth.onAuthStateChange((event,session)=>{
+
+ if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){
+
+ setTimeout(()=>{
+ enter(session).catch(error=>status(error.message));
+ },0);
+
+ }
+
+ });
+
+}catch(error){
+
+ status('Errore di connessione: '+error.message);
+
+}
 
 </script>
 
