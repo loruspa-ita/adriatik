@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.4 - Virtual Bar</title>
+<title>ADRIATIK 4.4.1 - Virtual Bar</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -615,7 +615,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 
 </header>
 
-<div class="version">VERSIONE 4.4 • VIRTUAL BAR</div>
+<div class="version">VERSIONE 4.4.1 • VIRTUAL BAR</div>
 
 <section id="entry" class="auth">
 
@@ -2290,7 +2290,7 @@ async function enter(session,force=false){
 
  activeChannel.on('postgres_changes',{
 
- event:'INSERT',
+ event:'*',
 
  schema:'public',
 
@@ -2311,6 +2311,7 @@ async function enter(session,force=false){
  if(v!==version)return;
 
  receiveClub(payload.new);
+ if(payload.old?.is_open!==payload.new?.is_open){refreshChat(v);refreshBar(v);}
 
  });
 
@@ -2396,6 +2397,8 @@ async function refreshChat(v){
 
  }
 
+ el('chat').replaceChildren();
+ displayedMessages.clear();
  for(const message of data.reverse()){
 
  addMessage(
@@ -2709,7 +2712,25 @@ function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=f
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free});if(error)throw error;el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage('Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
-async function setClub(open){if(!admin)return;if(!open&&!confirm('Chiudere la serata e annullare i regali in sospeso?'))return;await barAction(async()=>{const {error}=await db.rpc(open?'open_club':'close_club');if(error)throw error;barMessage(open?'Serata aperta!':'Serata chiusa.');});}
+async function setClub(open){
+ if(!admin)return;
+ if(barBusy){alert('Operazione in corso, riprova tra poco.');return;}
+ if(!open&&!confirm('Chiudere la serata e annullare i regali in sospeso?'))return;
+ barBusy=true; const v=version;
+ try{
+ const {error}=await db.rpc(open?'open_club':'close_club');
+ if(error)throw error;
+ const result=await db.from('club_settings').select('is_open').eq('id',1).single();
+ if(result.error)throw result.error;
+ if(result.data.is_open!==open)throw new Error('Lo stato nel database non corrisponde al comando.');
+ if(v!==version)return;
+ el('clubStatus').textContent=open?'● APERTO':'● CHIUSO';
+ await refreshChat(v); await refreshBar(v);
+ barMessage(open?'Serata aperta!':'Serata chiusa.');
+ alert(open?'Discoteca aperta!':'Discoteca chiusa!');
+ }catch(e){console.error(e);alert('Errore gestione serata: '+(e.message||String(e)));barMessage(e.message||String(e));}
+ finally{barBusy=false;}
+}
 async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Number(el('creditAmount').value);if(!id||!Number.isInteger(n)||n<1||n>10000){barMessage('Seleziona utente e importo valido.');return;}await barAction(async()=>{const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:n});if(error)throw error;barMessage('Crediti di prova assegnati.');});}
 
 /* AVVIO ADRIATIK */
