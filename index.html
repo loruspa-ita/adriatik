@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
 <title>ADRIATIK - Virtual Disco Club</title>
+
 <style>
 *{box-sizing:border-box}
 :root{
@@ -17,14 +18,14 @@
 body{
  margin:0;
  background:#10091c;
- color:#fff;
+ color:white;
  font-family:Arial,Helvetica,sans-serif;
 }
 .app{
  max-width:540px;
  margin:auto;
  min-height:100dvh;
- padding-bottom:85px;
+ padding-bottom:95px;
  background:linear-gradient(165deg,#2c1646,#160c28 65%);
 }
 header{
@@ -43,7 +44,7 @@ header{
 .brand{
  position:relative;
  z-index:2;
- padding-top:24px;
+ padding-top:25px;
 }
 .logo{
  font-family:Georgia,serif;
@@ -114,9 +115,13 @@ header{
  border-radius:50%;
  background:radial-gradient(circle,#171020 10%,#ff71c8 15%,#9c278d 80%);
 }
-.track{flex:1}
+.track{flex:1;min-width:0}
 .track strong{font-size:14px}
-.muted{color:var(--muted);font-size:11px}
+.muted{
+ color:var(--muted);
+ font-size:11px;
+ line-height:1.5;
+}
 .equalizer{
  display:flex;
  align-items:flex-end;
@@ -166,19 +171,26 @@ button:disabled{opacity:.45}
  flex-shrink:0;
  border-radius:50%;
  background:#70448e;
- color:#fff;
+ color:white;
  display:grid;
  place-items:center;
  font-size:11px;
  font-weight:bold;
 }
-.message:nth-child(even) .avatar{background:#a63d87}
+.message:nth-child(even) .avatar{
+ background:#a63d87;
+}
 .username{
  color:var(--cyan);
  font-weight:bold;
 }
-.message:nth-child(even) .username{color:#ff9bdc}
-.system{color:#ffb6e2;font-style:italic}
+.message:nth-child(even) .username{
+ color:#ff9bdc;
+}
+.system{
+ color:#ffb6e2;
+ font-style:italic;
+}
 .composer{
  display:flex;
  gap:7px;
@@ -231,7 +243,10 @@ input{
  align-items:center;
  justify-content:center;
 }
-.art svg{width:44px;height:44px}
+.art svg{
+ width:44px;
+ height:44px;
+}
 .drinkname{
  font-size:11px;
  height:29px;
@@ -303,13 +318,17 @@ nav button.active{
 dialog{
  width:90%;
  max-width:400px;
+ max-height:85dvh;
+ overflow:auto;
  border:1px solid #9556b4;
  background:#291638;
  color:white;
  border-radius:20px;
  padding:20px;
 }
-dialog::backdrop{background:#000b}
+dialog::backdrop{
+ background:#000b;
+}
 dialog button{
  width:100%;
  margin-top:8px;
@@ -340,15 +359,112 @@ dialog button{
  z-index:40;
  background:#21132f;
 }
+#djToggle{
+ position:absolute;
+ top:10px;
+ right:10px;
+ z-index:5;
+ font-size:11px;
+ background:#21132fbb;
+ border:1px solid #ffffff40;
+}
+#djPanel input{
+ margin:10px 0;
+}
+.djControls{
+ display:flex;
+ gap:6px;
+ margin:10px 0;
+}
+.djControls button{
+ flex:1;
+ font-size:11px;
+}
+#youtubeBox{
+ display:none;
+ margin:9px 10px;
+ overflow:hidden;
+ border-radius:14px;
+ border:1px solid #a87fc54d;
+ background:#12091e;
+}
+#youtubePlayer{
+ width:100%;
+ height:230px;
+}
+#djStatus{
+ font-size:12px;
+ color:#d5b9e8;
+ margin:10px 0;
+}
+#handsOverlay{
+ display:none;
+ position:fixed;
+ inset:0;
+ background:#10091cee;
+ z-index:100;
+ align-items:center;
+ justify-content:center;
+ flex-direction:column;
+ text-align:center;
+ padding:25px;
+}
+#handsOverlay.active{
+ display:flex;
+}
+#handsButton{
+ background:linear-gradient(135deg,#e83caf,#7238dc);
+ border:2px solid #ffb5eb;
+ border-radius:30px;
+ padding:35px;
+ font-size:30px;
+ box-shadow:0 0 35px #d43baf66;
+}
+#handsCountdown{
+ font-size:55px;
+ font-weight:bold;
+ margin:20px;
+}
+#handsProgress{
+ height:7px;
+ width:85%;
+ max-width:350px;
+ background:#ffffff22;
+ border-radius:10px;
+ overflow:hidden;
+ margin-top:20px;
+}
+#handsProgressBar{
+ height:100%;
+ width:100%;
+ background:#ff75d4;
+}
+#pointsBox{
+ text-align:center;
+ padding:15px;
+ background:#ffffff09;
+ border-radius:14px;
+ margin:15px 0;
+}
+#pointsValue{
+ font-size:30px;
+ color:#ffda83;
+ font-weight:bold;
+}
 @media(prefers-reduced-motion:reduce){
- *,*::before,*::after{animation:none!important}
+ *,*::before,*::after{
+ animation:none!important;
+ }
 }
 </style>
 </head>
+
 <body>
 
 <div class="app">
+
 <header>
+
 <svg class="landscape" viewBox="0 0 540 155" preserveAspectRatio="xMidYMid slice">
 <defs>
 <linearGradient id="sea" x2="0" y2="1">
@@ -360,49 +476,68 @@ dialog button{
 <stop offset=".5" stop-color="#b05fc9"/>
 <stop offset="1" stop-color="#482260"/>
 </radialGradient>
-<clipPath id="ballclip"><circle cx="453" cy="48" r="36"/></clipPath>
+<clipPath id="ballclip">
+<circle cx="453" cy="48" r="36"/>
+</clipPath>
 </defs>
+
 <circle cx="350" cy="105" r="38" fill="#ffc47d" opacity=".8"/>
 <path d="M0 111H540V155H0Z" fill="url(#sea)"/>
+
 <g stroke="#ffb5cf" opacity=".3">
 <path d="M0 120H540M80 130H410M140 140H470"/>
 </g>
+
 <circle cx="453" cy="48" r="36" fill="url(#ball)" opacity=".8"/>
+
 <g clip-path="url(#ballclip)" stroke="#f6caff" stroke-width=".8" fill="none" opacity=".7">
 <ellipse cx="453" cy="48" rx="14" ry="36"/>
 <ellipse cx="453" cy="48" rx="27" ry="36"/>
 <path d="M415 48H491M415 34Q453 44 491 34M415 62Q453 52 491 62M423 20Q453 30 483 20M423 76Q453 66 483 76"/>
 </g>
+
 <g fill="#170e2e">
 <path d="M15 155Q47 75 40 33L48 33Q59 88 31 155Z"/>
 <path d="M44 37Q8 5 0 35Q20 24 44 37M44 37Q12 30 3 62Q25 43 44 37M44 37Q25 0 55 0Q41 17 44 37M44 37Q75 1 98 21Q65 18 44 37M44 37Q87 23 98 55Q75 36 44 37M44 37Q63 43 68 75Q48 52 44 37"/>
 <path d="M520 155Q492 90 500 65L506 65Q502 104 534 155Z"/>
 <path d="M503 68Q465 42 451 63Q480 54 503 68M503 68Q478 61 465 93Q485 76 503 68M503 68Q489 29 517 35Q502 50 503 68M503 68Q526 36 540 49Q521 53 503 68M503 68Q533 59 540 88Q522 70 503 68"/>
 </g>
+
 <path d="M0 148Q100 135 180 150T360 145T540 148V155H0Z" fill="#180e2d"/>
+
 </svg>
+
+<button id="djToggle" onclick="openDJ()">
+🎧 DJ
+</button>
 
 <div class="brand">
  <div class="logo">Adriatik</div>
  <div class="subtitle">VIRTUAL DISCO CLUB</div>
  <div class="tagline">La notte è ancora nostra.</div>
 </div>
+
 </header>
 
 <div class="status">
  <span class="live">● DEMO</span>
- <span>♟ 4 in pista</span>
- <span class="credits" onclick="showPage('wallet')">
+ <span>👥 4 in pista</span>
+ <button class="credits" onclick="showPage('wallet')">
  ◉ <span id="balance">350</span> crediti ＋
- </span>
+ </button>
 </div>
 
 <div class="panel player">
+
  <div class="vinyl"></div>
+
  <div class="track">
-  <strong>Dance anni '90</strong>
-  <div class="muted">Lettore musicale da collegare</div>
+  <strong id="trackTitle">Dance anni '90</strong>
+  <div class="muted" id="trackStatus">
+   Nessuna playlist caricata
+  </div>
  </div>
+
  <div class="equalizer">
  <i style="height:10px"></i>
  <i style="height:19px"></i>
@@ -412,31 +547,50 @@ dialog button{
  <i style="height:15px"></i>
  <i style="height:8px"></i>
  </div>
+
+</div>
+
+<div id="youtubeBox">
+ <div id="youtubePlayer"></div>
 </div>
 
 <section id="home" class="page active">
+
  <div class="panel">
+
   <h3>CHAT DELLA PISTA</h3>
+
   <div class="chat" id="chat"></div>
+
   <form class="composer" id="chatForm">
-   <input id="message" placeholder="Scrivi un messaggio..." maxlength="300" autocomplete="off">
+   <input id="message"
+   placeholder="Scrivi un messaggio..."
+   maxlength="300"
+   autocomplete="off">
    <button type="submit" aria-label="Invia messaggio">➤</button>
   </form>
+
  </div>
 
  <div class="panel free">
   <div class="gift">🎁</div>
+
   <div class="info">
    <strong>Il tuo chupito omaggio!</strong>
    <div class="muted">Da offrire durante la live</div>
   </div>
-  <button id="freeButton" onclick="freeGift()">Offri</button>
+
+  <button id="freeButton" onclick="freeGift()">
+   Offri
+  </button>
+
  </div>
 
  <div class="panel">
   <h3>VIRTUAL BAR</h3>
   <div class="bar" id="bar"></div>
  </div>
+
 </section>
 
 <section id="people" class="page">
@@ -457,69 +611,207 @@ dialog button{
 <section id="private" class="page">
  <div class="panel">
   <h3>MESSAGGI PRIVATI</h3>
-  <p class="muted">Le conversazioni saranno disponibili dopo il collegamento al database.</p>
+  <p class="muted">
+   Le conversazioni private saranno disponibili
+   dopo il collegamento al database.
+  </p>
  </div>
 </section>
 
 <section id="wallet" class="page">
+
  <div class="panel">
+
   <h3>ADRIATIK WALLET</h3>
+
   <div class="wallet-total">
    ◉ <span id="walletBalance">350</span>
    <div class="muted">CREDITI DISPONIBILI</div>
   </div>
+
   <div class="pack">
    <strong>500 crediti</strong>
    <button onclick="recharge(500)">5,00 €</button>
   </div>
+
   <div class="pack">
    <strong>1.000 crediti</strong>
    <button onclick="recharge(1000)">10,00 €</button>
   </div>
+
   <div class="pack">
    <strong>2.000 crediti</strong>
    <button onclick="recharge(2000)">20,00 €</button>
   </div>
-  <p class="muted">Ricariche dimostrative. Nessun addebito reale.</p>
+
+  <p class="muted">
+   💳 Ricariche dimostrative. Nessun addebito reale.
+  </p>
+
+  <div id="pointsBox">
+   <div class="muted">I TUOI PUNTI PISTA</div>
+   <div id="pointsValue">0</div>
+   <div class="muted">
+    Guadagnali durante le serate!
+   </div>
+  </div>
+
  </div>
+
 </section>
 
 <nav>
+
 <button class="active" data-page="home" onclick="showPage('home')">
-<svg viewBox="0 0 24 24"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>
+<svg viewBox="0 0 24 24">
+<path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/>
+</svg>
 Pista
 </button>
+
 <button data-page="people" onclick="showPage('people')">
-<svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21V18Q2 12 9 12T16 18V21ZM17 3Q24 7 17 11M18 14Q23 14 23 21"/></svg>
+<svg viewBox="0 0 24 24">
+<circle cx="9" cy="7" r="4"/>
+<path d="M2 21V18Q2 12 9 12T16 18V21ZM17 3Q24 7 17 11M18 14Q23 14 23 21"/>
+</svg>
 Presenti
 </button>
+
 <button data-page="gifts" onclick="showPage('gifts')">
-<svg viewBox="0 0 24 24"><path d="M3 10H21V22H3ZM1 6H23V10H1ZM12 6V22M12 6C1 6 5-5 12 6M12 6C23 6 19-5 12 6"/></svg>
+<svg viewBox="0 0 24 24">
+<path d="M3 10H21V22H3ZM1 6H23V10H1ZM12 6V22M12 6C1 6 5-5 12 6M12 6C23 6 19-5 12 6"/>
+</svg>
 Offri
 </button>
+
 <button data-page="private" onclick="showPage('private')">
-<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M3 6L12 13L21 6"/></svg>
+<svg viewBox="0 0 24 24">
+<rect x="2" y="4" width="20" height="16" rx="3"/>
+<path d="M3 6L12 13L21 6"/>
+</svg>
 Privati
 </button>
+
 <button data-page="wallet" onclick="showPage('wallet')">
-<svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V11C3 15 21 15 21 11V5M3 11V17C3 21 21 21 21 17V11"/></svg>
+<svg viewBox="0 0 24 24">
+<ellipse cx="12" cy="5" rx="9" ry="3"/>
+<path d="M3 5V11C3 15 21 15 21 11V5M3 11V17C3 21 21 21 21 17V11"/>
+</svg>
 Crediti
 </button>
+
 </nav>
+
 </div>
 
 <dialog id="giftDialog">
+
  <h3 id="giftTitle"></h3>
  <p>A chi vuoi offrirlo?</p>
+
  <div id="recipients"></div>
- <button onclick="document.getElementById('giftDialog').close()">Annulla</button>
+
+ <button onclick="document.getElementById('giftDialog').close()">
+ Annulla
+ </button>
+
 </dialog>
 
 <div id="effect"></div>
-<button id="stopEffect" onclick="stopPink()">Interrompi effetto</button>
+
+<button id="stopEffect" onclick="stopPink()">
+ Interrompi effetto
+</button>
+
+<dialog id="djPanel">
+
+ <h3>🎧 DJ CONTROL</h3>
+
+ <p class="muted">
+ Pannello amministratore dimostrativo.
+ </p>
+
+ <label>Link YouTube o playlist</label>
+
+ <input id="youtubeLink"
+ placeholder="Incolla il link di YouTube">
+
+ <button onclick="loadMusic()">
+ Carica musica
+ </button>
+
+ <div class="djControls">
+
+  <button onclick="musicCommand('previousVideo')">
+   ⏮ Prec.
+  </button>
+
+  <button onclick="musicCommand('playVideo')">
+   ▶ Play
+  </button>
+
+  <button onclick="musicCommand('pauseVideo')">
+   ⏸ Pausa
+  </button>
+
+  <button onclick="musicCommand('nextVideo')">
+   ⏭ Succ.
+  </button>
+
+ </div>
+
+ <div id="djStatus">
+ Nessuna playlist caricata
+ </div>
+
+ <hr style="border:0;border-top:1px solid #ffffff22">
+
+ <h3>ANIMAZIONE DELLA PISTA</h3>
+
+ <button onclick="launchHands()"
+ style="background:linear-gradient(130deg,#d537a4,#7431ae)">
+ 🙌 SU LE MANI!
+ </button>
+
+ <p class="muted">
+ 2 secondi per rispondere.
+ 10 Punti Pista per ogni risposta valida.
+ </p>
+
+ <button onclick="document.getElementById('djPanel').close()">
+ Chiudi DJ Control
+ </button>
+
+</dialog>
+
+<div id="handsOverlay">
+
+ <div style="font-size:65px">🙌</div>
+
+ <h2>SU LE MANI!</h2>
+
+ <p>Premi subito e guadagna 10 punti!</p>
+
+ <div id="handsCountdown">2</div>
+
+ <button id="handsButton" onclick="handsResponse()">
+ 🙌 SU LE MANI!
+ </button>
+
+ <div id="handsProgress">
+  <div id="handsProgressBar"></div>
+ </div>
+
+</div>
 
 <script>
-const users=['Marco78','Sabrina82','Max76','Elisa77'];
+
+const users=[
+ 'Marco78',
+ 'Sabrina82',
+ 'Max76',
+ 'Elisa77'
+];
 
 const shot=`<svg viewBox="0 0 50 50">
 <path d="M10 7L15 44H35L40 7Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="2"/>
@@ -533,7 +825,11 @@ const beer=`<svg viewBox="0 0 50 50">
 <path d="M11 15L17 43H33L39 15Z" fill="#eeb43d"/>
 <path d="M10 8Q16 3 21 8Q27 2 32 8L40 7L39 17H11Z" fill="#fff3d4"/>
 <path d="M14 19L18 37" stroke="#fff" opacity=".5" stroke-width="2"/>
-<g fill="#ffe5a0"><circle cx="25" cy="26" r="1.5"/><circle cx="30" cy="34" r="1.5"/><circle cx="22" cy="39" r="1"/></g>
+<g fill="#ffe5a0">
+<circle cx="25" cy="26" r="1.5"/>
+<circle cx="30" cy="34" r="1.5"/>
+<circle cx="22" cy="39" r="1"/>
+</g>
 </svg>`;
 
 const blue=`<svg viewBox="0 0 50 50">
@@ -568,58 +864,154 @@ let balance=350;
 let freeAvailable=true;
 let selected=null;
 let effectTimer;
+let pistaPoints=0;
+
+function readLocal(key,fallback){
+ try{
+  return localStorage.getItem(key)??fallback;
+ }catch{
+  return fallback;
+ }
+}
+
+function saveLocal(key,value){
+ try{
+  localStorage.setItem(key,value);
+ }catch{}
+}
+
+balance=Math.max(
+ 0,
+ Number(readLocal('adriatikDemoBalance',350))||0
+);
+
+pistaPoints=Math.max(
+ 0,
+ Number(readLocal('adriatikPistaPoints',0))||0
+);
+
+freeAvailable=readLocal(
+ 'adriatikDemoFree','true'
+)==='true';
 
 function updateBalance(){
- document.getElementById('balance').textContent=balance;
- document.getElementById('walletBalance').textContent=balance;
+
+ document.getElementById('balance')
+ .textContent=balance;
+
+ document.getElementById('walletBalance')
+ .textContent=balance;
+
+ document.getElementById('pointsValue')
+ .textContent=pistaPoints;
+
+ saveLocal('adriatikDemoBalance',balance);
+ saveLocal('adriatikPistaPoints',pistaPoints);
+ saveLocal('adriatikDemoFree',freeAvailable);
+
+ document.getElementById('freeButton')
+ .disabled=!freeAvailable;
+
+ document.getElementById('freeButton')
+ .textContent=freeAvailable?'Offri':'Usato';
 }
 
 function showPage(id){
- document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
- document.getElementById(id).classList.add('active');
- document.querySelectorAll('nav button').forEach(b=>{
-  b.classList.toggle('active',b.dataset.page===id);
+
+ document.querySelectorAll('.page')
+ .forEach(p=>p.classList.remove('active'));
+
+ document.getElementById(id)
+ .classList.add('active');
+
+ document.querySelectorAll('nav button')
+ .forEach(b=>{
+  b.classList.toggle(
+   'active',b.dataset.page===id
+  );
  });
+
  window.scrollTo(0,0);
 }
 
 function renderBar(id){
- document.getElementById(id).innerHTML=drinks.map((d,i)=>`
+
+ document.getElementById(id).innerHTML=
+ drinks.map((d,i)=>`
+
  <button class="drink" onclick="chooseGift(${i})">
+
  <div class="art">${d.icon}</div>
+
  <div class="drinkname">${d.name}</div>
+
  <div class="price">◉ ${d.price}</div>
- </button>`).join('');
+
+ </button>
+
+ `).join('');
 }
+
 renderBar('bar');
 renderBar('giftBar');
 
-document.getElementById('peopleList').innerHTML=users.map(u=>`
+document.getElementById('peopleList').innerHTML=
+users.map(u=>`
+
  <div class="person">
+
  <span>🟢 ${u}</span>
- <button onclick="showPage('gifts')">Offri</button>
- </div>`).join('');
+
+ <button onclick="showPage('gifts')">
+ Offri
+ </button>
+
+ </div>
+
+`).join('');
 
 function addMessage(name,text,system=false){
+
  const chat=document.getElementById('chat');
+
  const line=document.createElement('div');
- line.className=system?'message system':'message';
+
+ line.className=system?
+ 'message system':'message';
+
  if(name){
+
   const avatar=document.createElement('span');
+
   avatar.className='avatar';
-  avatar.textContent=name.slice(0,1).toUpperCase();
+
+  avatar.textContent=
+  name.slice(0,1).toUpperCase();
+
   line.appendChild(avatar);
  }
+
  const content=document.createElement('div');
+
  if(name){
+
   const n=document.createElement('span');
+
   n.className='username';
+
   n.textContent=name+': ';
+
   content.appendChild(n);
  }
- content.appendChild(document.createTextNode(text));
+
+ content.appendChild(
+  document.createTextNode(text)
+ );
+
  line.appendChild(content);
+
  chat.appendChild(line);
+
  chat.scrollTop=chat.scrollHeight;
 }
 
@@ -628,90 +1020,519 @@ addMessage('Sabrina82','Riccione 1998 ❤️');
 addMessage('Max76','Alzate il volume! 🔥');
 addMessage('Elisa77',"Un tuffo negli anni '90!");
 
-document.getElementById('chatForm').addEventListener('submit',e=>{
+document.getElementById('chatForm')
+.addEventListener('submit',e=>{
+
  e.preventDefault();
+
  const input=document.getElementById('message');
+
  if(!input.value.trim())return;
+
  addMessage('Tu',input.value.trim());
+
  input.value='';
 });
 
 function chooseGift(i){
- selected={...drinks[i],free:false};
+
+ selected={
+  ...drinks[i],
+  free:false
+ };
+
  openGift();
 }
 
 function freeGift(){
+
  if(!freeAvailable)return;
- selected={...drinks[0],price:0,free:true};
+
+ selected={
+  ...drinks[0],
+  price:0,
+  free:true
+ };
+
  openGift();
 }
 
 function openGift(){
- document.getElementById('giftTitle').textContent=
+
+ document.getElementById('giftTitle')
+ .textContent=
  selected.name+' · '+selected.price+' crediti';
- const recipients=document.getElementById('recipients');
+
+ const recipients=
+ document.getElementById('recipients');
+
  recipients.replaceChildren();
- const names=selected.free?users:['Me stesso',...users];
+
+ const names=selected.free?
+ users:['Me stesso',...users];
+
  names.forEach(name=>{
+
   const button=document.createElement('button');
+
   button.textContent=name;
+
   button.onclick=()=>sendGift(name);
+
   recipients.appendChild(button);
  });
- document.getElementById('giftDialog').showModal();
+
+ document.getElementById('giftDialog')
+ .showModal();
 }
 
 function sendGift(name){
+
+ if(!selected)return;
+
  if(balance<selected.price){
   alert('Crediti insufficienti!');
   return;
  }
+
  if(selected.free&&!freeAvailable)return;
 
+ const euro=(selected.price/100)
+ .toFixed(2).replace('.',',');
+
+ if(selected.price>0 &&
+ !confirm(
+ 'Confermi '+selected.name+
+ ' per '+selected.price+
+ ' crediti (equivalenti a '+euro+
+ ' €)? Operazione dimostrativa.'
+ ))return;
+
  balance-=selected.price;
- updateBalance();
 
  if(selected.free){
   freeAvailable=false;
-  document.getElementById('freeButton').disabled=true;
-  document.getElementById('freeButton').textContent='Usato';
  }
 
- if(selected.name==='Pink Bunny'&&name==='Me stesso'){
-  addMessage('','🐰 Tu ti sei appena calato un Pink Bunny!',true);
+ updateBalance();
+
+ if(selected.name==='Pink Bunny' &&
+ name==='Me stesso'){
+
+  addMessage(
+   '',
+   '🐰 Tu ti sei appena calato un Pink Bunny!',
+   true
+  );
+
   startPink();
+
  }else if(name==='Me stesso'){
-  addMessage('','Hai scelto '+selected.name,true);
+
+  addMessage(
+   '',
+   'Hai scelto '+selected.name,
+   true
+  );
+
  }else{
-  addMessage('','🎁 Regalo dimostrativo inviato a '+name,true);
+
+  addMessage(
+   '',
+   '🎁 Regalo dimostrativo inviato a '+name,
+   true
+  );
  }
 
- document.getElementById('giftDialog').close();
+ selected=null;
+
+ document.getElementById('giftDialog')
+ .close();
+
  showPage('home');
 }
 
 function recharge(amount){
- if(confirm('Aggiungere '+amount+' crediti DEMO? Nessun addebito reale.')){
+
+ if(confirm(
+ 'Aggiungere '+amount+
+ ' crediti DEMO? Nessun addebito reale.'
+ )){
+
   balance+=amount;
+
   updateBalance();
  }
 }
 
 function startPink(){
+
  clearTimeout(effectTimer);
- document.getElementById('effect').classList.add('on');
- document.getElementById('stopEffect').style.display='block';
+
+ document.getElementById('effect')
+ .classList.add('on');
+
+ document.getElementById('stopEffect')
+ .style.display='block';
+
  effectTimer=setTimeout(stopPink,15000);
 }
 
 function stopPink(){
+
  clearTimeout(effectTimer);
- document.getElementById('effect').classList.remove('on');
- document.getElementById('stopEffect').style.display='none';
+
+ document.getElementById('effect')
+ .classList.remove('on');
+
+ document.getElementById('stopEffect')
+ .style.display='none';
 }
 
+/* DJ CONTROL */
+
+function openDJ(){
+
+ document.getElementById('djPanel')
+ .showModal();
+}
+
+let youtubePlayer=null;
+let youtubeReady=false;
+let pendingMusic=null;
+let playerReady=false;
+
+window.onYouTubeIframeAPIReady=function(){
+
+ youtubeReady=true;
+
+ if(pendingMusic){
+
+  const music=pendingMusic;
+
+  pendingMusic=null;
+
+  createYoutubePlayer(music);
+ }
+};
+
+const youtubeScript=document.createElement('script');
+
+youtubeScript.src=
+'https://www.youtube.com/iframe_api';
+
+youtubeScript.onerror=function(){
+
+ document.getElementById('djStatus')
+ .textContent='Impossibile collegarsi a YouTube.';
+
+ document.getElementById('trackStatus')
+ .textContent='Errore di collegamento a YouTube';
+};
+
+document.head.appendChild(youtubeScript);
+
+function parseYoutubeLink(value){
+
+ try{
+
+  const url=new URL(value.trim());
+
+  const host=url.hostname.toLowerCase();
+
+  const allowed=[
+   'youtube.com',
+   'www.youtube.com',
+   'm.youtube.com',
+   'music.youtube.com',
+   'youtu.be'
+  ];
+
+  if(!allowed.includes(host))return null;
+
+  if(url.protocol!=='https:' &&
+     url.protocol!=='http:')return null;
+
+  const playlist=url.searchParams.get('list');
+
+  if(playlist &&
+  /^[A-Za-z0-9_-]+$/.test(playlist)){
+
+   return {
+    type:'playlist',
+    id:playlist
+   };
+  }
+
+  let video=url.searchParams.get('v');
+
+  if(host==='youtu.be'){
+
+   video=url.pathname.split('/')[1];
+  }
+
+  if(url.pathname.startsWith('/shorts/') ||
+     url.pathname.startsWith('/live/') ||
+     url.pathname.startsWith('/embed/')){
+
+   video=url.pathname.split('/')[2];
+  }
+
+  if(video &&
+  /^[A-Za-z0-9_-]{11}$/.test(video)){
+
+   return {
+    type:'video',
+    id:video
+   };
+  }
+
+  return null;
+
+ }catch{
+
+  return null;
+ }
+}
+
+function loadMusic(){
+
+ const value=
+ document.getElementById('youtubeLink').value;
+
+ const music=parseYoutubeLink(value);
+
+ if(!music){
+
+  alert('Inserisci un link YouTube valido.');
+
+  return;
+ }
+
+ document.getElementById('youtubeBox')
+ .style.display='block';
+
+ document.getElementById('djStatus')
+ .textContent='Caricamento della musica...';
+
+ document.getElementById('trackStatus')
+ .textContent='Caricamento...';
+
+ saveLocal('adriatikMusicLink',value);
+
+ if(!youtubeReady){
+
+  pendingMusic=music;
+
+ }else{
+
+  createYoutubePlayer(music);
+ }
+
+ document.getElementById('djPanel')
+ .close();
+}
+
+function createYoutubePlayer(music){
+
+ playerReady=false;
+
+ if(youtubePlayer){
+
+  youtubePlayer.destroy();
+ }
+
+ document.getElementById('youtubeBox')
+ .innerHTML='<div id="youtubePlayer"></div>';
+
+ const settings={
+
+  width:'100%',
+  height:'230',
+
+  playerVars:{
+   autoplay:0,
+   controls:1,
+   playsinline:1,
+   rel:0,
+   origin:window.location.origin
+  },
+
+  events:{
+
+   onReady:function(event){
+
+    playerReady=true;
+
+    if(music.type==='playlist'){
+
+     event.target.cuePlaylist({
+      listType:'playlist',
+      list:music.id,
+      index:0
+     });
+    }
+
+    document.getElementById('djStatus')
+    .textContent='Musica caricata. Premi Play.';
+
+    document.getElementById('trackStatus')
+    .textContent='Premi Play nel lettore';
+   },
+
+   onStateChange:function(event){
+
+    if(event.data===1){
+
+     document.getElementById('trackStatus')
+     .textContent='In riproduzione su YouTube';
+
+    }else if(event.data===2){
+
+     document.getElementById('trackStatus')
+     .textContent='Musica in pausa';
+
+    }else if(event.data===0){
+
+     document.getElementById('trackStatus')
+     .textContent='Riproduzione terminata';
+    }
+   },
+
+   onError:function(){
+
+    document.getElementById('djStatus')
+    .textContent=
+    'Contenuto non disponibile. Prova un altro link.';
+
+    document.getElementById('trackStatus')
+    .textContent='Video non disponibile';
+   }
+  }
+ };
+
+ if(music.type==='video'){
+
+  settings.videoId=music.id;
+ }
+
+ youtubePlayer=new YT.Player(
+  'youtubePlayer',
+  settings
+ );
+}
+
+function musicCommand(command){
+
+ if(youtubePlayer &&
+ playerReady &&
+ typeof youtubePlayer[command]==='function'){
+
+  youtubePlayer[command]();
+
+ }else{
+
+  alert('Carica prima una playlist.');
+ }
+}
+
+/* SU LE MANI */
+
+let handsActive=false;
+let handsDeadline=0;
+let handsTimer=null;
+
+function launchHands(){
+
+ if(handsActive)return;
+
+ document.getElementById('djPanel')
+ .close();
+
+ handsActive=true;
+
+ handsDeadline=performance.now()+2000;
+
+ document.getElementById('handsOverlay')
+ .classList.add('active');
+
+ document.getElementById('handsCountdown')
+ .textContent='2';
+
+ document.getElementById('handsProgressBar')
+ .style.width='100%';
+
+ handsTimer=setInterval(()=>{
+
+  const remaining=
+  handsDeadline-performance.now();
+
+  if(remaining<=0){
+
+   finishHands(false);
+
+   return;
+  }
+
+  document.getElementById('handsCountdown')
+  .textContent=Math.ceil(remaining/1000);
+
+  document.getElementById('handsProgressBar')
+  .style.width=(remaining/2000*100)+'%';
+
+ },30);
+}
+
+function handsResponse(){
+
+ if(!handsActive)return;
+
+ finishHands(
+ performance.now()<handsDeadline
+ );
+}
+
+function finishHands(success){
+
+ if(!handsActive)return;
+
+ handsActive=false;
+
+ clearInterval(handsTimer);
+
+ document.getElementById('handsOverlay')
+ .classList.remove('active');
+
+ if(success){
+
+  pistaPoints+=10;
+
+  updateBalance();
+
+  addMessage(
+   '',
+   '🙌 SU LE MANI! Hai guadagnato 10 Punti Pista!',
+   true
+  );
+
+ }else{
+
+  addMessage(
+   '',
+   '⏱ Tempo scaduto! Riprova alla prossima occasione.',
+   true
+  );
+ }
+
+ showPage('home');
+}
+
+document.getElementById('youtubeLink').value=
+readLocal('adriatikMusicLink','');
+
 updateBalance();
+
 </script>
+
 </body>
 </html>
