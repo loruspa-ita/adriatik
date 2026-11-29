@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.2 - Automatic Live</title>
+<title>ADRIATIK 4.3 - Stable Live</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -155,11 +155,6 @@ input{
 }
 
 input[type=checkbox]{width:auto}
-
-input[type=range]{
- accent-color:var(--pink);
- padding:0;
-}
 
 .muted{
  color:var(--muted);
@@ -431,8 +426,9 @@ dialog button{
 
 #youtubeBox{
  position:relative;
- z-index:31;
- margin:9px 10px;
+ width:calc(100% - 20px);
+ max-width:360px;
+ margin:10px auto;
  overflow:hidden;
  border-radius:14px;
  border:1px solid #a87fc54d;
@@ -440,33 +436,22 @@ dialog button{
 }
 
 #youtubePlayer{
+ display:block;
  width:100%;
- height:230px;
+ height:205px;
+ min-height:200px;
+ border:0;
 }
 
 .audioControls{
  padding:12px;
-}
-
-.volumeRow{
- display:flex;
- align-items:center;
- gap:10px;
- margin-top:12px;
-}
-
-.volumeRow input{flex:1}
-
-#volumeValue{
- width:40px;
- text-align:right;
- font-size:12px;
- color:var(--muted);
+ text-align:center;
 }
 
 #activateAudio{
  width:100%;
  margin-top:10px;
+ background:linear-gradient(130deg,#d13ba9,#7431ae);
 }
 
 #syncStatus{
@@ -630,7 +615,7 @@ body:has(#effect.on) nav{
 
 </header>
 
-<div class="version">VERSIONE 4.2 • AUTOMATIC LIVE</div>
+<div class="version">VERSIONE 4.3 • STABLE LIVE</div>
 
 <section id="entry" class="auth">
 
@@ -742,16 +727,6 @@ In attesa della musica del DJ
 <button id="activateAudio" onclick="activateAudio()" hidden>
 🔊 ATTIVA AUDIO
 </button>
-
-<div class="volumeRow">
-
-<span>🔊</span>
-
-<input id="volumeSlider" type="range" min="0" max="100" value="70" aria-label="Volume">
-
-<span id="volumeValue">70%</span>
-
-</div>
 
 </div>
 
@@ -1144,7 +1119,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')stopPink();
 });
 
-/* YOUTUBE AUTOMATIC LIVE */
+/* YOUTUBE STABLE LIVE */
 
 let youtubePlayer=null;
 let youtubeReady=false;
@@ -1155,53 +1130,18 @@ let sharedMusic=null;
 let masterActive=false;
 let publishBusy=false;
 let publishAgain=false;
+let loadingMusic=false;
 let lastCorrection=0;
 let playerGeneration=0;
 let lastPlayAttempt=0;
 let audioBlocked=false;
 let waitingForPlayback=false;
 let playAttemptTimer=null;
-let volume=70;
-
-try{
-
- const stored=localStorage.getItem('adriatikVolume');
-
- if(stored!==null){
-
- const n=Number(stored);
-
- if(Number.isFinite(n)){
- volume=Math.max(0,Math.min(100,n));
- }
-
- }
-
-}catch{}
-
-el('volumeSlider').value=volume;
-
-el('volumeValue').textContent=volume+'%';
-
-el('volumeSlider').oninput=function(){
-
- volume=Number(this.value);
-
- el('volumeValue').textContent=volume+'%';
-
- try{
- localStorage.setItem('adriatikVolume',String(volume));
- }catch{}
-
- if(playerReady&&youtubePlayer){
-
- try{
- youtubePlayer.setVolume(volume);
- }catch{}
-
- }
-
-};
+let personallyPaused=false;
+let remoteActionUntil=0;
+let requestedVideo=null;
+let failedVideo=null;
+let previousRemotePlaying=false;
 
 window.onYouTubeIframeAPIReady=function(){
 
@@ -1224,7 +1164,9 @@ const youtubeScript=document.createElement('script');
 youtubeScript.src='https://www.youtube.com/iframe_api';
 
 youtubeScript.onerror=()=>{
+
  el('trackStatus').textContent='YouTube non disponibile';
+
 };
 
 document.head.appendChild(youtubeScript);
@@ -1270,7 +1212,9 @@ function parseYoutubeLink(value){
  return null;
 
  }catch{
+
  return null;
+
  }
 
 }
@@ -1288,6 +1232,11 @@ function resetMusic(){
  masterActive=false;
  audioBlocked=false;
  waitingForPlayback=false;
+ personallyPaused=false;
+ requestedVideo=null;
+ failedVideo=null;
+ previousRemotePlaying=false;
+ remoteActionUntil=0;
  lastCorrection=0;
  lastPlayAttempt=0;
 
@@ -1339,9 +1288,17 @@ function applyMusic(value){
 
  waitingForPlayback=false;
 
+ audioBlocked=false;
+
+ requestedVideo=null;
+
+ failedVideo=null;
+
  clearTimeout(playAttemptTimer);
 
  el('youtubeBox').hidden=false;
+
+ el('activateAudio').hidden=true;
 
  el('trackStatus').textContent='Caricamento musica...';
 
@@ -1367,6 +1324,8 @@ function createYoutubePlayer(music){
 
  try{youtubePlayer.destroy()}catch{}
 
+ youtubePlayer=null;
+
  }
 
  el('youtubeBox').querySelector('#youtubePlayer')?.remove();
@@ -1384,7 +1343,7 @@ function createYoutubePlayer(music){
  const settings={
 
  width:'100%',
- height:'230',
+ height:'205',
 
  playerVars:{
  autoplay:0,
@@ -1402,16 +1361,18 @@ function createYoutubePlayer(music){
 
  playerReady=true;
 
- event.target.setVolume(volume);
-
  if(admin){
 
  if(music.type==='playlist'){
 
  event.target.cuePlaylist({
+
  listType:'playlist',
+
  list:music.id,
+
  index:Math.max(0,Number(sharedMusic?.playlist_index)||0)
+
  });
 
  }
@@ -1434,6 +1395,8 @@ function createYoutubePlayer(music){
 
  if(generation!==playerGeneration)return;
 
+ const player=event.target;
+
  if(event.data===1){
 
  waitingForPlayback=false;
@@ -1442,26 +1405,51 @@ function createYoutubePlayer(music){
 
  audioBlocked=false;
 
- el('activateAudio').hidden=true;
-
  el('trackStatus').textContent='In riproduzione';
 
- const title=event.target.getVideoData?.().title;
+ const title=player.getVideoData?.().title;
 
  if(title){
+
  el('trackTitle').textContent=title;
- }
-
- if(!admin){
-
- el('syncStatus').textContent=
- '🟢 In diretta con il DJ';
 
  }
+
+ if(admin){
+
+ masterActive=true;
+
+ el('syncStatus').textContent='🎧 Console DJ';
+
+ }else{
+
+ personallyPaused=false;
+
+ el('syncStatus').textContent='🟢 In diretta con il DJ';
+
+ }
+
+ checkAudio();
 
  }else if(event.data===2){
 
  el('trackStatus').textContent='Musica in pausa';
+
+ if(!admin&&sharedMusic?.is_playing&&Date.now()>remoteActionUntil){
+
+ personallyPaused=true;
+
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
+ el('activateAudio').textContent='▶ RIPRENDI LA DIRETTA';
+
+ el('activateAudio').hidden=false;
+
+ el('syncStatus').textContent='Riproduzione in pausa sul tuo dispositivo';
+
+ }
 
  }else if(event.data===3){
 
@@ -1469,15 +1457,9 @@ function createYoutubePlayer(music){
 
  }
 
- if(admin){
+ if(admin&&masterActive&&!loadingMusic&&[0,1,2].includes(event.data)){
 
- if(event.data===1){
- masterActive=true;
- }
-
- if(masterActive&&[0,1,2,3].includes(event.data)){
  publishPlayback();
- }
 
  }
 
@@ -1485,7 +1467,7 @@ function createYoutubePlayer(music){
 
  onAutoplayBlocked:function(){
 
- if(generation!==playerGeneration||admin)return;
+ if(generation!==playerGeneration)return;
 
  waitingForPlayback=false;
 
@@ -1493,14 +1475,15 @@ function createYoutubePlayer(music){
 
  audioBlocked=true;
 
+ el('activateAudio').textContent='🔊 ATTIVA AUDIO';
+
  el('activateAudio').hidden=false;
 
- el('syncStatus').textContent=
- 'Attiva audio per ascoltare la diretta';
+ el('syncStatus').textContent='Premi per attivare la musica';
 
  },
 
- onError:function(){
+ onError:function(event){
 
  if(generation!==playerGeneration)return;
 
@@ -1508,10 +1491,15 @@ function createYoutubePlayer(music){
 
  clearTimeout(playAttemptTimer);
 
+ failedVideo=sharedMusic?.current_video_id||requestedVideo;
+
  el('trackStatus').textContent='Video non disponibile';
 
- el('syncStatus').textContent=
- 'YouTube non riesce a riprodurre questo brano';
+ el('syncStatus').textContent='Errore YouTube: '+event.data;
+
+ el('activateAudio').textContent='▶ RIPROVA';
+
+ el('activateAudio').hidden=false;
 
  }
 
@@ -1533,6 +1521,48 @@ function createYoutubePlayer(music){
 
 }
 
+function checkAudio(){
+
+ if(!user||!playerReady||!youtubePlayer)return;
+
+ try{
+
+ const state=youtubePlayer.getPlayerState();
+
+ const muted=youtubePlayer.isMuted();
+
+ const volume=youtubePlayer.getVolume();
+
+ if(state===1){
+
+ if(muted||volume===0){
+
+ el('activateAudio').textContent='🔊 ATTIVA AUDIO';
+
+ el('activateAudio').hidden=false;
+
+ el('syncStatus').textContent='Audio disattivato: premi Attiva audio';
+
+ }else{
+
+ el('activateAudio').hidden=true;
+
+ el('syncStatus').textContent=admin
+ ?'🎧 Console DJ'
+ :'🟢 In diretta con il DJ';
+
+ }
+
+ }
+
+ }catch(error){
+
+ console.error(error);
+
+ }
+
+}
+
 function openDJ(){
 
  if(admin){
@@ -1545,7 +1575,7 @@ function openDJ(){
 
 async function loadMusic(){
 
- if(!admin)return;
+ if(!admin||loadingMusic)return;
 
  const value=el('youtubeLink').value.trim();
 
@@ -1561,14 +1591,17 @@ async function loadMusic(){
 
  if(publishBusy){
 
- el('djStatus').textContent=
- 'Attendi un secondo e riprova';
+ el('djStatus').textContent='Attendi un secondo e riprova';
 
  return;
 
  }
 
+ loadingMusic=true;
+
  masterActive=false;
+
+ try{
 
  if(youtubePlayer&&playerReady){
 
@@ -1629,11 +1662,21 @@ async function loadMusic(){
 
  el('djPanel').close();
 
+ }catch(error){
+
+ el('djStatus').textContent=error.message;
+
+ }finally{
+
+ loadingMusic=false;
+
+ }
+
 }
 
 function musicCommand(command){
 
- if(!admin)return;
+ if(!admin||loadingMusic)return;
 
  if(!youtubePlayer||!playerReady){
 
@@ -1647,6 +1690,18 @@ function musicCommand(command){
 
  masterActive=true;
 
+ if(command==='playVideo'){
+
+ youtubePlayer.unMute();
+
+ if(youtubePlayer.getVolume()===0){
+
+ youtubePlayer.setVolume(100);
+
+ }
+
+ }
+
  youtubePlayer[command]();
 
  setTimeout(()=>publishPlayback(),500);
@@ -1655,7 +1710,7 @@ function musicCommand(command){
 
 async function publishPlayback(){
 
- if(!admin||!user||!masterActive||!playerReady||!youtubePlayer)return;
+ if(!admin||!user||!masterActive||!playerReady||!youtubePlayer||loadingMusic)return;
 
  if(publishBusy){
 
@@ -1677,7 +1732,9 @@ async function publishPlayback(){
 
  const state=player.getPlayerState();
 
- if(![0,1,2,3].includes(state))return;
+ /* Il buffering non viene pubblicato come pausa. */
+
+ if(![0,1,2].includes(state))return;
 
  const position=Number(player.getCurrentTime())||0;
 
@@ -1775,9 +1832,13 @@ function expectedPosition(){
 
 function activateAudio(){
 
- if(admin||!playerReady||!youtubePlayer)return;
+ if(!playerReady||!youtubePlayer)return;
 
  audioBlocked=false;
+
+ personallyPaused=false;
+
+ failedVideo=null;
 
  lastPlayAttempt=0;
 
@@ -1785,11 +1846,37 @@ function activateAudio(){
 
  waitingForPlayback=false;
 
+ clearTimeout(playAttemptTimer);
+
+ try{
+
  youtubePlayer.unMute();
 
- youtubePlayer.setVolume(volume);
+ if(youtubePlayer.getVolume()===0){
+
+ youtubePlayer.setVolume(100);
+
+ }
+
+ if(admin){
+
+ masterActive=true;
+
+ youtubePlayer.playVideo();
+
+ }else{
 
  syncListener(true);
+
+ }
+
+ checkAudio();
+
+ }catch(error){
+
+ el('syncStatus').textContent=error.message;
+
+ }
 
 }
 
@@ -1817,14 +1904,19 @@ function checkPlaybackStarted(){
 
  audioBlocked=true;
 
+ el('activateAudio').textContent='🔊 ATTIVA AUDIO';
+
  el('activateAudio').hidden=false;
 
- el('syncStatus').textContent=
- 'Premi Attiva audio per ascoltare';
+ el('syncStatus').textContent='Premi Attiva audio per ascoltare';
+
+ }else{
+
+ checkAudio();
 
  }
 
- },3500);
+ },5000);
 
 }
 
@@ -1836,8 +1928,7 @@ function syncListener(force=false){
 
  if(!video||!/^[A-Za-z0-9_-]{11}$/.test(video)){
 
- el('syncStatus').textContent=
- 'In attesa che il DJ avvii la musica';
+ el('syncStatus').textContent='In attesa che il DJ avvii la musica';
 
  el('activateAudio').hidden=true;
 
@@ -1865,25 +1956,45 @@ function syncListener(force=false){
 
  el('activateAudio').hidden=true;
 
- if(currentVideo!==video){
+ if(currentVideo!==video&&requestedVideo!==video){
+
+ requestedVideo=video;
+
+ remoteActionUntil=now+5000;
 
  player.cueVideoById({
+
  videoId:video,
+
  startSeconds:target
+
  });
 
  }else if(state===1||state===3){
+
+ remoteActionUntil=now+5000;
 
  player.pauseVideo();
 
  }
 
- el('syncStatus').textContent=
- 'Il DJ ha messo in pausa la musica';
+ el('syncStatus').textContent='Il DJ ha messo in pausa la musica';
 
  return;
 
  }
+
+ if(personallyPaused&&!force){
+
+ el('activateAudio').textContent='▶ RIPRENDI LA DIRETTA';
+
+ el('activateAudio').hidden=false;
+
+ return;
+
+ }
+
+ if(failedVideo===video&&!force)return;
 
  if(audioBlocked&&!force){
 
@@ -1899,11 +2010,15 @@ function syncListener(force=false){
 
  if(currentVideo!==video){
 
- if(!force&&now-lastCorrection<4000)return;
+ if(!force&&now-lastCorrection<5000)return;
 
  lastCorrection=now;
 
  lastPlayAttempt=now;
+
+ remoteActionUntil=now+5000;
+
+ requestedVideo=video;
 
  player.loadVideoById({
 
@@ -1915,8 +2030,7 @@ function syncListener(force=false){
 
  checkPlaybackStarted();
 
- el('syncStatus').textContent=
- 'Collegamento al brano del DJ...';
+ el('syncStatus').textContent='Collegamento al brano del DJ...';
 
  return;
 
@@ -1932,9 +2046,13 @@ function syncListener(force=false){
  ?Math.min(target,Math.max(0,duration-1))
  :target;
 
- if(force||(difference>6&&now-lastCorrection>10000)){
+ /* Correzioni meno frequenti per evitare scatti. */
+
+ if(force||(difference>12&&now-lastCorrection>20000)){
 
  lastCorrection=now;
+
+ remoteActionUntil=now+5000;
 
  player.seekTo(safeTarget,true);
 
@@ -1942,9 +2060,11 @@ function syncListener(force=false){
 
  if(state!==1&&state!==3){
 
- if(force||now-lastPlayAttempt>6000){
+ if(force||now-lastPlayAttempt>8000){
 
  lastPlayAttempt=now;
+
+ remoteActionUntil=now+5000;
 
  player.playVideo();
 
@@ -1954,19 +2074,17 @@ function syncListener(force=false){
 
  }else if(state===1){
 
- el('activateAudio').hidden=true;
-
- el('syncStatus').textContent=
- '🟢 In diretta con il DJ';
+ checkAudio();
 
  }
 
  }catch(error){
 
+ el('activateAudio').textContent='🔊 ATTIVA AUDIO';
+
  el('activateAudio').hidden=false;
 
- el('syncStatus').textContent=
- 'Premi Attiva audio per riprovare';
+ el('syncStatus').textContent='Premi Attiva audio per riprovare';
 
  }
 
@@ -2103,9 +2221,13 @@ async function enter(session,force=false){
  if(role.error||wallet.error||!wallet.data){
 
  status(
+
  role.error?.message||
+
  wallet.error?.message||
+
  'Portafoglio non trovato.'
+
  );
 
  return;
@@ -2242,6 +2364,8 @@ async function enter(session,force=false){
 
  }
 
+ checkAudio();
+
  },6000);
 
 }
@@ -2290,6 +2414,8 @@ function receiveClub(data){
 
  if(!data)return;
 
+ if(admin&&loadingMusic)return;
+
  if(sharedMusic?.updated_at&&data.updated_at){
 
  if(Date.parse(data.updated_at)<Date.parse(sharedMusic.updated_at)){
@@ -2300,7 +2426,29 @@ function receiveClub(data){
 
  }
 
+ const oldVideo=sharedMusic?.current_video_id;
+
+ const changedVideo=oldVideo!==data.current_video_id;
+
+ const resumed=!previousRemotePlaying&&data.is_playing;
+
  sharedMusic=data;
+
+ previousRemotePlaying=!!data.is_playing;
+
+ if(changedVideo){
+
+ failedVideo=null;
+
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
+ lastCorrection=0;
+
+ lastPlayAttempt=0;
+
+ }
 
  if(!el('djPanel').open){
 
@@ -2312,7 +2460,7 @@ function receiveClub(data){
 
  if(!admin){
 
- syncListener();
+ syncListener((changedVideo||resumed)&&!personallyPaused&&!audioBlocked);
 
  }
 
@@ -2467,6 +2615,8 @@ async function logout(){
  if(admin&&masterActive&&playerReady&&youtubePlayer){
 
  youtubePlayer.pauseVideo();
+
+ await new Promise(resolve=>setTimeout(resolve,300));
 
  await publishPlayback();
 
