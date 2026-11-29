@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.8 - DJ Challenge</title>
+<title>ADRIATIK 4.9 - CASH TEST</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -646,7 +646,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 
 </header>
 
-<div class="version">VERSIONE 4.8 • RANKING & PREMI</div>
+<div class="version">VERSIONE 4.9 • CASH TEST</div>
 
 <section id="entry" class="auth">
 
@@ -864,23 +864,17 @@ In attesa della musica del DJ
 
 </div>
 
-<div class="pack">
-<strong>500 crediti</strong>
-<button disabled>5,00 €</button>
-</div>
-
-<div class="pack">
-<strong>1.000 crediti</strong>
-<button disabled>10,00 €</button>
-</div>
-
-<div class="pack">
-<strong>2.000 crediti</strong>
-<button disabled>20,00 €</button>
-</div>
-
-<p class="muted">Ricariche non ancora attive.</p>
-
+<div class="panel" style="margin:8px 0;border-color:#ffda8366">
+<h3>RICARICHE STRIPE • SANDBOX</h3>
+<p class="muted">Solo simulazioni: nessun denaro reale. I crediti di test non sono spendibili al bar.</p>
+<div class="wallet-total">◉ <span id="cashBalance">—</span><div class="muted">CREDITI DI TEST</div></div>
+<div class="pack"><strong>100</strong> crediti<button class="cashBuy" onclick="cashCheckout(100)">1,00 € • TEST</button></div>
+<div class="pack"><strong>500</strong> crediti<button class="cashBuy" onclick="cashCheckout(500)">5,00 € • TEST</button></div>
+<div class="pack"><strong>1000</strong> crediti<button class="cashBuy" onclick="cashCheckout(1000)">10,00 € • TEST</button></div>
+<div class="pack"><strong>2000</strong> crediti<button class="cashBuy" onclick="cashCheckout(2000)">20,00 € • TEST</button></div>
+<p id="cashStatus" class="muted" role="status"></p>
+<button class="secondary" onclick="refreshCash()">Aggiorna saldo e storico</button>
+<h3 style="margin-top:16px">STORICO RICARICHE TEST</h3><div id="cashHistory"></div></div>
 <div id="pointsBox">
 
 <div class="muted">I TUOI PUNTI PISTA</div>
@@ -1065,6 +1059,7 @@ function showPage(id){
 
  window.scrollTo(0,0);
  if(id==='private')refreshPrivate();
+ if(id==='wallet')refreshCash();
 
 }
 
@@ -2169,6 +2164,7 @@ async function enter(session,force=false){
  if(v!==version)return;
 
  user=nextUser;
+ el('cashBalance').textContent='—'; el('cashHistory').replaceChildren(); el('cashStatus').textContent='';
 
  admin=false;
 
@@ -2300,6 +2296,7 @@ async function enter(session,force=false){
  el('club').hidden=false;
 
  showPage('home');
+ handleCashReturn();
 
  const activeChannel=db.channel('adriatik-pista',{
 
@@ -2892,6 +2889,51 @@ try{
 
 }
 
+
+/* ADRIATIK CASH: test only */
+let cashBusy=false;
+async function refreshCash(){
+ if(!user||activeUserId!==user.id)return;
+ const uid=user.id,v=version;
+ try{
+ const [w,h]=await Promise.all([
+ db.from('test_wallets').select('credits').eq('user_id',uid).maybeSingle(),
+ db.from('stripe_payments').select('credits,amount_cents,created_at').eq('user_id',uid).eq('livemode',false).order('created_at',{ascending:false}).limit(30)
+ ]);
+ if(v!==version||user?.id!==uid)return;
+ if(w.error||h.error)throw new Error(w.error?.message||h.error?.message);
+ el('cashBalance').textContent=w.data?.credits??0;
+ const list=el('cashHistory');list.replaceChildren();
+ for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € TEST • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
+ if(!list.children.length)list.textContent='Nessuna ricarica registrata.';
+ }catch(e){if(v===version)el('cashStatus').textContent='Errore aggiornamento: '+e.message;}
+}
+async function cashCheckout(credits){
+ if(cashBusy||!user||activeUserId!==user.id||![100,500,1000,2000].includes(credits))return;
+ if(!confirm('Simulare una ricarica di '+credits+' crediti per '+(credits/100).toFixed(2)+' €? Nessun addebito reale.'))return;
+ cashBusy=true;const v=version,uid=user.id;
+ document.querySelectorAll('.cashBuy').forEach(b=>b.disabled=true);
+ el('cashStatus').textContent='Apertura Stripe Sandbox…';
+ try{
+ const {data:{session}}=await db.auth.getSession();
+ if(!session||session.user.id!==uid||v!==version)throw new Error('Accedi nuovamente.');
+ const {data,error}=await db.functions.invoke('super-responder',{body:{credits},headers:{Authorization:'Bearer '+session.access_token}});
+ if(error){let msg=error.message;try{const detail=await error.context.json();msg=detail.error||msg;}catch{}throw new Error(msg);}
+ if(v!==version||user?.id!==uid)return;
+ const url=new URL(data.url);if(url.origin!=='https://checkout.stripe.com')throw new Error('Indirizzo Stripe non valido');
+ location.assign(url.href);
+ }catch(e){if(v===version)el('cashStatus').textContent='Errore pagamento: '+e.message;}
+ finally{cashBusy=false;document.querySelectorAll('.cashBuy').forEach(b=>b.disabled=false);}
+}
+function handleCashReturn(){
+ const url=new URL(location.href),result=url.searchParams.get('payment');
+ if(!['success','cancelled'].includes(result))return;
+ url.searchParams.delete('payment');history.replaceState(null,'',url.href);
+ showPage('wallet');
+ el('cashStatus').textContent=result==='success'?'Ritorno da Stripe: attendi la conferma del server. Controlla lo storico.':'Pagamento annullato.';
+ const v=version;
+ if(result==='success')for(const delay of [1000,3000,6000,12000,20000])setTimeout(()=>{if(v===version)refreshCash();},delay);
+}
 </script>
 
 </body>
