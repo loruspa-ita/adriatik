@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.5 - Private Chat</title>
+<title>ADRIATIK 4.5.1 - Private Chat</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -563,7 +563,9 @@ body:has(#effect.on) nav{
  #effect.on{opacity:.2}
 }
 
-select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} </style>
+select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} 
+#pmPopup{position:fixed;inset:0;z-index:10000;background:#080410bb;display:grid;place-items:center;padding:20px}#pmPopup[hidden],#pmToast[hidden]{display:none!important}#pmPopupCard{width:min(100%,360px);box-sizing:border-box;background:#241332;border:1px solid #e879f9;border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 35px #d946ef66}#pmPopupCard button{display:block;width:100%;margin:9px 0;padding:12px;border-radius:12px}#pmAccept{background:#087f70;color:white}#pmReject{background:#702344;color:white}#pmToast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(90%,420px);z-index:9999;background:#29143d;color:white;border:1px solid #e879f9;border-radius:14px;padding:14px;box-shadow:0 0 20px #d946ef66;text-align:center}
+</style>
 </head>
 
 <body>
@@ -615,7 +617,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 
 </header>
 
-<div class="version">VERSIONE 4.5 • PRIVATE CHAT</div>
+<div class="version">VERSIONE 4.5.1 • PRIVATE CHAT</div>
 
 <section id="entry" class="auth">
 
@@ -948,6 +950,7 @@ PINK BUNNY
 ✕ Interrompi effetto
 </button>
 
+<div id="pmPopup" hidden role="dialog" aria-modal="true" aria-labelledby="pmPopupTitle"><div id="pmPopupCard"><small>✦ ADRIATIK • PRIVATE CHAT ✦</small><div style="font-size:44px">💌</div><h2 id="pmPopupTitle">Qualcuno vuole conoscerti!</h2><p id="pmPopupText"></p><button id="pmAccept">✓ Accetta</button><button id="pmReject">✕ Rifiuta</button><button id="pmBlock">Blocca utente</button><button id="pmLater">Decidi più tardi</button><small>🎵 La musica continua</small></div></div><button id="pmToast" hidden aria-live="polite"></button>
 <script>
 
 const el=id=>document.getElementById(id);
@@ -2371,6 +2374,7 @@ async function enter(session,force=false){
  }
 
  checkAudio();
+ if(v===version&&!document.hidden)refreshPrivate();
 
  },6000);
 
@@ -2739,15 +2743,16 @@ async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Nu
 
 
 /* PRIVATE CHAT */
+let pmNotified=new Set(),pmMessageNotified=new Set(),pmPopupId=null,pmToastTimer=null,pmAudio=null;
 let pmPeer=null,pmSeq=0,pmBusy=false,pmSeen=new Set(),pmSession=null;
 function pmButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
-function resetPrivate(){pmSeq++;pmPeer=null;pmSession=null;pmSeen.clear();for(const id of ['pmRequests','pmThreads','pmMessages','pmBlocked'])el(id).replaceChildren();el('pmConversation').hidden=true;el('pmBadge').hidden=true;el('pmInput').value='';el('pmStatus').textContent='';}
+function resetPrivate(){pmNotified.clear();pmMessageNotified.clear();pmPopupId=null;el("pmPopup").hidden=true;el("pmToast").hidden=true;clearTimeout(pmToastTimer);pmSeq++;pmPeer=null;pmSession=null;pmSeen.clear();for(const id of ['pmRequests','pmThreads','pmMessages','pmBlocked'])el(id).replaceChildren();el('pmConversation').hidden=true;el('pmBadge').hidden=true;el('pmInput').value='';el('pmStatus').textContent='';}
 function pmName(id){return profiles.find(p=>p.id===id)?.username||'Utente';}
 async function pmAction(rpc,args){if(pmBusy||!user)return;pmBusy=true;const v=version;try{const {error}=await db.rpc(rpc,args);if(error)throw error;if(v!==version)return;el('pmStatus').textContent='Operazione completata';showPage('private');await refreshPrivate();}catch(e){if(v===version)alert(e.message||'Operazione non riuscita');}finally{pmBusy=false;}}
 async function refreshPrivate(){if(!user||!activeUserId)return;const v=version,seq=++pmSeq,uid=user.id;try{
 const res=await Promise.all([db.from('club_sessions').select('id').is('ended_at',null).maybeSingle(),db.from('private_requests').select('*').order('id'),db.from('private_messages').select('*').order('id',{ascending:false}).limit(300),db.from('blocked_users').select('blocked_id')]);
 if(v!==version||seq!==pmSeq)return;for(const r of res)if(r.error)throw r.error;
-const [session,requests,messages,blocked]=res.map(r=>r.data);const sid=session?.id??null;if(pmSession!==sid){pmPeer=null;pmSeen.clear();el('pmInput').value='';pmSession=sid;}
+const [session,requests,messages,blocked]=res.map(r=>r.data);const sid=session?.id??null;if(pmSession!==sid){pmNotified.clear();pmMessageNotified.clear();pmPopupId=null;el("pmPopup").hidden=true;el("pmToast").hidden=true;clearTimeout(pmToastTimer);pmPeer=null;pmSeen.clear();el('pmInput').value='';pmSession=sid;}
 const active=requests.filter(r=>sid!==null&&r.session_id===sid);const peer=r=>r.sender_id===uid?r.receiver_id:r.sender_id;
 for(const id of ['pmRequests','pmThreads','pmBlocked'])el(id).replaceChildren();
 function row(id,label,buttons){const d=document.createElement('div');d.className='person';const t=document.createElement('span');t.textContent=label;d.append(t,...buttons);el(id).append(d);}
@@ -2757,10 +2762,21 @@ for(const b of blocked)row('pmBlocked',pmName(b.blocked_id),[pmButton('Sblocca',
 const accepted=active.filter(r=>r.status==='accepted').map(peer);if(!accepted.includes(pmPeer))pmPeer=null;
 const valid=messages.filter(m=>accepted.includes(m.sender_id===uid?m.receiver_id:m.sender_id));
 const viewing=el('private').classList.contains('active');el('pmConversation').hidden=!pmPeer;el('pmMessages').replaceChildren();if(pmPeer){el('pmTitle').textContent=pmName(pmPeer);for(const m of valid.slice().reverse().filter(m=>m.sender_id===pmPeer||m.receiver_id===pmPeer)){const d=document.createElement('div');d.className='message';d.textContent=(m.sender_id===uid?'Tu':pmName(m.sender_id))+': '+m.message;el('pmMessages').append(d);if(viewing)pmSeen.add(m.id);}el('pmMessages').scrollTop=el('pmMessages').scrollHeight;}
+pmNotify(active,valid,uid,viewing);
 const count=active.filter(r=>r.status==='pending'&&r.receiver_id===uid).length+valid.filter(m=>m.receiver_id===uid&&!pmSeen.has(m.id)).length;el('pmBadge').textContent=count;el('pmBadge').hidden=!count;
 if(!sid)el('pmStatus').textContent='Serata chiusa';else if(!active.length)el('pmStatus').textContent='Scegli una persona nella lista Presenti.';
 }catch(e){if(v===version&&seq===pmSeq)el('pmStatus').textContent=e.message||'Errore messaggi privati';}}
 el('pmForm').onsubmit=async e=>{e.preventDefault();const text=el('pmInput').value.trim(),id=pmPeer;if(!text||!id||pmBusy)return;pmBusy=true;const v=version;try{const {error}=await db.rpc('send_private',{p_receiver:id,p_message:text});if(error)throw error;if(v===version&&pmPeer===id)el('pmInput').value='';}catch(e){if(v===version)alert(e.message||'Invio non riuscito');}finally{pmBusy=false;if(v===version)refreshPrivate();}};
+
+
+function pmSound(){try{if(!pmAudio||pmAudio.state!=='running')return;const o=pmAudio.createOscillator(),g=pmAudio.createGain(),t=pmAudio.currentTime;o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.10);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.23);o.connect(g);g.connect(pmAudio.destination);o.start(t);o.stop(t+.24);}catch{}}
+document.addEventListener('pointerdown',()=>{try{if(!pmAudio){const A=window.AudioContext||window.webkitAudioContext;if(A)pmAudio=new A();}if(pmAudio?.state==='suspended')pmAudio.resume().catch(()=>{});}catch{}},{passive:true});
+function pmNotify(active,valid,uid,viewing){
+const pending=active.filter(r=>r.status==='pending'&&r.receiver_id===uid);
+if(pmPopupId!==null&&!pending.some(r=>r.id===pmPopupId)){pmPopupId=null;el('pmPopup').hidden=true;}
+if(pmPopupId===null){const r=pending.find(r=>!pmNotified.has(r.id));if(r){pmNotified.add(r.id);pmPopupId=r.id;el('pmPopupText').textContent=pmName(r.sender_id)+' ti ha invitato a conversare in privato.';el('pmPopup').hidden=false;pmSound();const dismiss=()=>{pmPopupId=null;el('pmPopup').hidden=true;};el('pmLater').onclick=()=>{dismiss();refreshPrivate();};el('pmAccept').onclick=async()=>{if(pmBusy)return;dismiss();pmPeer=r.sender_id;await pmAction('respond_private',{p_request:r.id,p_accept:true});};el('pmReject').onclick=()=>{if(pmBusy)return;dismiss();pmAction('respond_private',{p_request:r.id,p_accept:false});};el('pmBlock').onclick=()=>{if(pmBusy||!confirm('Bloccare questo utente?'))return;dismiss();pmAction('block_user',{p_user:r.sender_id});};}}
+const fresh=valid.filter(m=>m.receiver_id===uid&&!pmMessageNotified.has(m.id));for(const m of fresh)pmMessageNotified.add(m.id);const unseen=fresh.filter(m=>!(viewing&&pmPeer===m.sender_id)&&!pmSeen.has(m.id));if(unseen.length){const m=unseen[0];el('pmToast').textContent='✉ '+pmName(m.sender_id)+' ti ha scritto • Apri';el('pmToast').hidden=false;el('pmToast').onclick=()=>{el('pmToast').hidden=true;pmPeer=m.sender_id;showPage('private');};clearTimeout(pmToastTimer);pmToastTimer=setTimeout(()=>{el('pmToast').hidden=true;},6500);pmSound();}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPrivate();});
 
 /* AVVIO ADRIATIK */
 
