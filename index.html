@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.1 - DJ Master</title>
+<title>ADRIATIK 4.2 - Automatic Live</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -156,6 +156,11 @@ input{
 
 input[type=checkbox]{width:auto}
 
+input[type=range]{
+ accent-color:var(--pink);
+ padding:0;
+}
+
 .muted{
  color:var(--muted);
  font-size:12px;
@@ -209,7 +214,11 @@ input[type=checkbox]{width:auto}
  background:radial-gradient(circle,#171020 10%,#ff71c8 15%,#9c278d 80%);
 }
 
-.track{flex:1;min-width:0}
+.track{
+ flex:1;
+ min-width:0;
+ overflow-wrap:anywhere;
+}
 
 .equalizer{
  display:flex;
@@ -435,19 +444,34 @@ dialog button{
  height:230px;
 }
 
-.syncControls{
- display:flex;
- align-items:center;
- gap:8px;
- padding:10px;
+.audioControls{
+ padding:12px;
 }
 
-.syncControls button{
- flex:1;
+.volumeRow{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ margin-top:12px;
+}
+
+.volumeRow input{flex:1}
+
+#volumeValue{
+ width:40px;
+ text-align:right;
+ font-size:12px;
+ color:var(--muted);
+}
+
+#activateAudio{
+ width:100%;
+ margin-top:10px;
 }
 
 #syncStatus{
- padding:0 12px 10px;
+ font-size:12px;
+ color:#80e7a5;
 }
 
 #pointsBox{
@@ -606,7 +630,7 @@ body:has(#effect.on) nav{
 
 </header>
 
-<div class="version">VERSIONE 4.1 • DJ MASTER</div>
+<div class="version">VERSIONE 4.2 • AUTOMATIC LIVE</div>
 
 <section id="entry" class="auth">
 
@@ -622,9 +646,11 @@ L'ingresso è gratuito. Riservato ai maggiorenni.
 <form id="authForm">
 
 <label for="email">Email</label>
+
 <input id="email" type="email" autocomplete="email" placeholder="La tua email" required>
 
 <label for="password">Password</label>
+
 <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="La tua password" required>
 
 <button type="submit">ENTRA IN DISCOTECA</button>
@@ -673,8 +699,11 @@ Confermo di avere almeno 18 anni.
 </div>
 
 <div class="panel" style="display:flex;justify-content:space-between;align-items:center">
+
 <span>👤 <strong id="myName"></strong></span>
+
 <button id="logout" class="secondary">Esci</button>
+
 </div>
 
 <div class="panel player">
@@ -682,8 +711,11 @@ Confermo di avere almeno 18 anni.
 <div class="vinyl"></div>
 
 <div class="track">
+
 <strong id="trackTitle">Dance anni '90</strong>
+
 <div class="muted" id="trackStatus">In attesa del DJ</div>
+
 </div>
 
 <div class="equalizer">
@@ -701,20 +733,26 @@ Confermo di avere almeno 18 anni.
 
 <div id="youtubePlayer"></div>
 
-<div class="syncControls" id="listenerControls">
+<div class="audioControls">
 
-<button id="followButton" onclick="followDJ()">
-🎧 Segui il DJ
+<div id="syncStatus">
+In attesa della musica del DJ
+</div>
+
+<button id="activateAudio" onclick="activateAudio()" hidden>
+🔊 ATTIVA AUDIO
 </button>
 
-<button class="secondary" onclick="unfollowDJ()">
-Pausa personale
-</button>
+<div class="volumeRow">
+
+<span>🔊</span>
+
+<input id="volumeSlider" type="range" min="0" max="100" value="70" aria-label="Volume">
+
+<span id="volumeValue">70%</span>
 
 </div>
 
-<div id="syncStatus" class="muted">
-Attiva l'ascolto per seguire la pista.
 </div>
 
 </div>
@@ -728,49 +766,79 @@ Attiva l'ascolto per seguire la pista.
 <div class="chat" id="chat"></div>
 
 <form class="composer" id="chatForm">
+
 <input id="message" maxlength="300" autocomplete="off" placeholder="Scrivi un messaggio...">
+
 <button type="submit" aria-label="Invia">➤</button>
+
 </form>
 
 </div>
 
 <div class="panel free">
+
 <div style="font-size:30px">🎁</div>
+
 <div class="info">
+
 <strong>Il tuo chupito omaggio!</strong>
+
 <div class="muted">Disponibile prossimamente</div>
+
 </div>
+
 <button disabled>Offri</button>
+
 </div>
 
 <div class="panel">
+
 <h3>VIRTUAL BAR</h3>
+
 <div class="bar" id="bar"></div>
+
 <p class="muted">Acquisti temporaneamente disabilitati.</p>
+
 </div>
 
 </section>
 
 <section id="people" class="page">
+
 <div class="panel">
+
 <h3>PRESENTI IN PISTA</h3>
+
 <div id="peopleList"></div>
+
 </div>
+
 </section>
 
 <section id="gifts" class="page">
+
 <div class="panel">
+
 <h3>OFFRI UN REGALO</h3>
+
 <div class="bar" id="giftBar"></div>
+
 <p class="muted">I regali saranno attivati dopo il collaudo.</p>
+
 </div>
+
 </section>
 
 <section id="private" class="page">
+
 <div class="panel">
+
 <h3>MESSAGGI PRIVATI</h3>
+
 <p class="muted">Funzionalità in preparazione.</p>
+
 </div>
+
 </section>
 
 <section id="wallet" class="page">
@@ -780,8 +848,11 @@ Attiva l'ascolto per seguire la pista.
 <h3>ADRIATIK WALLET</h3>
 
 <div class="wallet-total">
+
 ◉ <span id="walletBalance">0</span>
+
 <div class="muted">CREDITI DISPONIBILI</div>
+
 </div>
 
 <div class="pack">
@@ -802,9 +873,13 @@ Attiva l'ascolto per seguire la pista.
 <p class="muted">Ricariche non ancora attive.</p>
 
 <div id="pointsBox">
+
 <div class="muted">I TUOI PUNTI PISTA</div>
+
 <div id="pointsValue">0</div>
+
 <div class="muted">Guadagnali durante le prossime serate!</div>
+
 </div>
 
 </div>
@@ -836,6 +911,7 @@ Attiva l'ascolto per seguire la pista.
 </nav>
 
 </div>
+
 </div>
 
 <dialog id="djPanel">
@@ -1011,7 +1087,9 @@ function addMessage(name,text,id){
  username.textContent=name+': ';
 
  content.append(username,document.createTextNode(text));
+
  line.append(avatar,content);
+
  chat.append(line);
 
  while(chat.children.length>150){
@@ -1031,8 +1109,11 @@ let effectTimer;
 function startPink(){
 
  stopPink();
+
  el('effect').classList.add('on');
+
  el('stopEffect').hidden=false;
+
  effectTimer=setTimeout(stopPink,15000);
 
 }
@@ -1040,7 +1121,9 @@ function startPink(){
 function stopPink(){
 
  clearTimeout(effectTimer);
+
  el('effect').classList.remove('on');
+
  el('stopEffect').hidden=true;
 
 }
@@ -1061,7 +1144,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape')stopPink();
 });
 
-/* YOUTUBE DJ MASTER */
+/* YOUTUBE AUTOMATIC LIVE */
 
 let youtubePlayer=null;
 let youtubeReady=false;
@@ -1069,14 +1152,56 @@ let playerReady=false;
 let pendingMusic=null;
 let currentMusic=null;
 let sharedMusic=null;
-let following=false;
 let masterActive=false;
 let publishBusy=false;
 let publishAgain=false;
 let lastCorrection=0;
-let applyingRemoteUntil=0;
 let playerGeneration=0;
-let lastMasterState=null;
+let lastPlayAttempt=0;
+let audioBlocked=false;
+let waitingForPlayback=false;
+let playAttemptTimer=null;
+let volume=70;
+
+try{
+
+ const stored=localStorage.getItem('adriatikVolume');
+
+ if(stored!==null){
+
+ const n=Number(stored);
+
+ if(Number.isFinite(n)){
+ volume=Math.max(0,Math.min(100,n));
+ }
+
+ }
+
+}catch{}
+
+el('volumeSlider').value=volume;
+
+el('volumeValue').textContent=volume+'%';
+
+el('volumeSlider').oninput=function(){
+
+ volume=Number(this.value);
+
+ el('volumeValue').textContent=volume+'%';
+
+ try{
+ localStorage.setItem('adriatikVolume',String(volume));
+ }catch{}
+
+ if(playerReady&&youtubePlayer){
+
+ try{
+ youtubePlayer.setVolume(volume);
+ }catch{}
+
+ }
+
+};
 
 window.onYouTubeIframeAPIReady=function(){
 
@@ -1085,7 +1210,9 @@ window.onYouTubeIframeAPIReady=function(){
  if(pendingMusic){
 
  const music=pendingMusic;
+
  pendingMusic=null;
+
  createYoutubePlayer(music);
 
  }
@@ -1117,6 +1244,7 @@ function parseYoutubeLink(value){
  ];
 
  if(!allowed.includes(url.hostname.toLowerCase()))return null;
+
  if(!['https:','http:'].includes(url.protocol))return null;
 
  const playlist=url.searchParams.get('list');
@@ -1150,23 +1278,36 @@ function parseYoutubeLink(value){
 function resetMusic(){
 
  playerGeneration++;
+
+ clearTimeout(playAttemptTimer);
+
  currentMusic=null;
  pendingMusic=null;
  playerReady=false;
  sharedMusic=null;
- following=false;
  masterActive=false;
- lastMasterState=null;
+ audioBlocked=false;
+ waitingForPlayback=false;
+ lastCorrection=0;
+ lastPlayAttempt=0;
 
  if(youtubePlayer){
+
  try{youtubePlayer.destroy()}catch{}
+
  youtubePlayer=null;
+
  }
 
  el('youtubeBox').hidden=true;
+
+ el('activateAudio').hidden=true;
+
  el('trackTitle').textContent="Dance anni '90";
+
  el('trackStatus').textContent='In attesa del DJ';
- el('followButton').textContent='🎧 Segui il DJ';
+
+ el('syncStatus').textContent='In attesa della musica del DJ';
 
 }
 
@@ -1175,6 +1316,7 @@ function applyMusic(value){
  if(!value){
 
  resetMusic();
+
  return;
 
  }
@@ -1188,9 +1330,19 @@ function applyMusic(value){
  if(currentMusic===key)return;
 
  currentMusic=key;
+
  playerReady=false;
 
+ lastCorrection=0;
+
+ lastPlayAttempt=0;
+
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
  el('youtubeBox').hidden=false;
+
  el('trackStatus').textContent='Caricamento musica...';
 
  if(youtubeReady){
@@ -1210,18 +1362,21 @@ function createYoutubePlayer(music){
  const generation=++playerGeneration;
 
  playerReady=false;
- lastMasterState=null;
 
  if(youtubePlayer){
+
  try{youtubePlayer.destroy()}catch{}
+
  }
 
  el('youtubeBox').querySelector('#youtubePlayer')?.remove();
 
  const oldFrame=el('youtubeBox').querySelector('iframe');
+
  if(oldFrame)oldFrame.remove();
 
  const container=document.createElement('div');
+
  container.id='youtubePlayer';
 
  el('youtubeBox').prepend(container);
@@ -1247,37 +1402,30 @@ function createYoutubePlayer(music){
 
  playerReady=true;
 
- if(admin&&music.type==='playlist'){
+ event.target.setVolume(volume);
+
+ if(admin){
+
+ if(music.type==='playlist'){
 
  event.target.cuePlaylist({
  listType:'playlist',
  list:music.id,
- index:0
- });
-
- }else if(!admin&&sharedMusic?.current_video_id){
-
- event.target.cueVideoById({
- videoId:sharedMusic.current_video_id,
- startSeconds:expectedPosition()
- });
-
- }else if(music.type==='playlist'){
-
- event.target.cuePlaylist({
- listType:'playlist',
- list:music.id,
- index:0
+ index:Math.max(0,Number(sharedMusic?.playlist_index)||0)
  });
 
  }
 
- el('trackStatus').textContent=admin
- ?'Pronto: avvia la musica'
- :'Premi Segui il DJ';
+ el('trackStatus').textContent='Pronto: avvia la musica';
 
- if(!admin&&following){
+ el('syncStatus').textContent='🎧 Console DJ';
+
+ }else{
+
+ el('trackStatus').textContent='Collegamento alla diretta...';
+
  syncListener(true);
+
  }
 
  },
@@ -1288,12 +1436,27 @@ function createYoutubePlayer(music){
 
  if(event.data===1){
 
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
+ audioBlocked=false;
+
+ el('activateAudio').hidden=true;
+
  el('trackStatus').textContent='In riproduzione';
 
  const title=event.target.getVideoData?.().title;
 
  if(title){
  el('trackTitle').textContent=title;
+ }
+
+ if(!admin){
+
+ el('syncStatus').textContent=
+ '🟢 In diretta con il DJ';
+
  }
 
  }else if(event.data===2){
@@ -1316,17 +1479,24 @@ function createYoutubePlayer(music){
  publishPlayback();
  }
 
- }else if(event.data===2){
-
- if(Date.now()>applyingRemoteUntil&&sharedMusic?.is_playing){
-
- following=false;
- el('followButton').textContent='🎧 Riprendi dal DJ';
- el('syncStatus').textContent='Ascolto personale in pausa.';
-
  }
 
- }
+ },
+
+ onAutoplayBlocked:function(){
+
+ if(generation!==playerGeneration||admin)return;
+
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
+ audioBlocked=true;
+
+ el('activateAudio').hidden=false;
+
+ el('syncStatus').textContent=
+ 'Attiva audio per ascoltare la diretta';
 
  },
 
@@ -1334,7 +1504,14 @@ function createYoutubePlayer(music){
 
  if(generation!==playerGeneration)return;
 
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
  el('trackStatus').textContent='Video non disponibile';
+
+ el('syncStatus').textContent=
+ 'YouTube non riesce a riprodurre questo brano';
 
  }
 
@@ -1343,7 +1520,13 @@ function createYoutubePlayer(music){
  };
 
  if(music.type==='video'){
+
  settings.videoId=music.id;
+
+ }else if(!admin&&sharedMusic?.current_video_id){
+
+ settings.videoId=sharedMusic.current_video_id;
+
  }
 
  youtubePlayer=new YT.Player('youtubePlayer',settings);
@@ -1353,7 +1536,9 @@ function createYoutubePlayer(music){
 function openDJ(){
 
  if(admin){
+
  el('djPanel').showModal();
+
  }
 
 }
@@ -1369,6 +1554,16 @@ async function loadMusic(){
  if(!music){
 
  alert('Inserisci un link YouTube valido.');
+
+ return;
+
+ }
+
+ if(publishBusy){
+
+ el('djStatus').textContent=
+ 'Attendi un secondo e riprova';
+
  return;
 
  }
@@ -1376,7 +1571,9 @@ async function loadMusic(){
  masterActive=false;
 
  if(youtubePlayer&&playerReady){
+
  youtubePlayer.pauseVideo();
+
  }
 
  el('djStatus').textContent='Pubblicazione playlist...';
@@ -1386,25 +1583,38 @@ async function loadMusic(){
  const update={
 
  youtube_url:value,
+
  current_video_id:music.type==='video'?music.id:null,
+
  playlist_index:0,
+
  playback_position:0,
+
  is_playing:false,
+
  playback_updated_at:timestamp,
+
  updated_at:timestamp
 
  };
 
  const {data,error}=await db
+
  .from('club_settings')
+
  .update(update)
+
  .eq('id',1)
+
  .select()
+
  .single();
 
  if(error||!data){
 
- el('djStatus').textContent=error?.message||'Operazione non autorizzata';
+ el('djStatus').textContent=
+ error?.message||'Operazione non autorizzata';
+
  return;
 
  }
@@ -1428,6 +1638,7 @@ function musicCommand(command){
  if(!youtubePlayer||!playerReady){
 
  alert('Carica prima una playlist.');
+
  return;
 
  }
@@ -1449,11 +1660,13 @@ async function publishPlayback(){
  if(publishBusy){
 
  publishAgain=true;
+
  return;
 
  }
 
  const player=youtubePlayer;
+
  const v=version;
 
  try{
@@ -1477,17 +1690,25 @@ async function publishPlayback(){
  publishBusy=true;
 
  const {error}=await db
+
  .from('club_settings')
+
  .update({
 
  current_video_id:video,
+
  playlist_index:index,
+
  playback_position:position,
+
  is_playing:playing,
+
  playback_updated_at:timestamp,
+
  updated_at:timestamp
 
  })
+
  .eq('id',1);
 
  if(v!==version)return;
@@ -1497,8 +1718,6 @@ async function publishPlayback(){
  el('djStatus').textContent='Errore DJ: '+error.message;
 
  }else{
-
- lastMasterState=state;
 
  el('djStatus').textContent=playing
  ?'🟢 Musica condivisa con la pista'
@@ -1519,7 +1738,9 @@ async function publishPlayback(){
  publishAgain=false;
 
  if(v===version){
+
  setTimeout(publishPlayback,100);
+
  }
 
  }
@@ -1552,44 +1773,74 @@ function expectedPosition(){
 
 }
 
-function followDJ(){
+function activateAudio(){
 
- if(admin)return;
+ if(admin||!playerReady||!youtubePlayer)return;
 
- following=true;
+ audioBlocked=false;
+
+ lastPlayAttempt=0;
+
  lastCorrection=0;
 
- el('followButton').textContent='🔄 Sincronizza con DJ';
+ waitingForPlayback=false;
+
+ youtubePlayer.unMute();
+
+ youtubePlayer.setVolume(volume);
 
  syncListener(true);
 
 }
 
-function unfollowDJ(){
+function checkPlaybackStarted(){
 
- if(admin)return;
+ clearTimeout(playAttemptTimer);
 
- following=false;
+ waitingForPlayback=true;
 
- if(playerReady&&youtubePlayer){
- youtubePlayer.pauseVideo();
+ const generation=playerGeneration;
+
+ playAttemptTimer=setTimeout(()=>{
+
+ if(generation!==playerGeneration)return;
+
+ waitingForPlayback=false;
+
+ if(admin||!playerReady||!youtubePlayer)return;
+
+ if(!sharedMusic?.is_playing)return;
+
+ const state=youtubePlayer.getPlayerState();
+
+ if(state!==1&&state!==3){
+
+ audioBlocked=true;
+
+ el('activateAudio').hidden=false;
+
+ el('syncStatus').textContent=
+ 'Premi Attiva audio per ascoltare';
+
  }
 
- el('followButton').textContent='🎧 Riprendi dal DJ';
-
- el('syncStatus').textContent='Ascolto personale in pausa.';
+ },3500);
 
 }
 
 function syncListener(force=false){
 
- if(admin||!following||!playerReady||!youtubePlayer||!sharedMusic)return;
+ if(admin||!user||!playerReady||!youtubePlayer||!sharedMusic)return;
 
  const video=sharedMusic.current_video_id;
 
  if(!video||!/^[A-Za-z0-9_-]{11}$/.test(video)){
 
- el('syncStatus').textContent='In attesa che il DJ avvii la musica.';
+ el('syncStatus').textContent=
+ 'In attesa che il DJ avvii la musica';
+
+ el('activateAudio').hidden=true;
+
  return;
 
  }
@@ -1606,32 +1857,66 @@ function syncListener(force=false){
 
  const now=Date.now();
 
- if(!force&&state===3)return;
+ if(!sharedMusic.is_playing){
 
- if(!force&&now-lastCorrection<5000)return;
+ waitingForPlayback=false;
+
+ clearTimeout(playAttemptTimer);
+
+ el('activateAudio').hidden=true;
 
  if(currentVideo!==video){
-
- lastCorrection=now;
- applyingRemoteUntil=now+4000;
-
- if(sharedMusic.is_playing){
-
- player.loadVideoById({
- videoId:video,
- startSeconds:target
- });
-
- }else{
 
  player.cueVideoById({
  videoId:video,
  startSeconds:target
  });
 
+ }else if(state===1||state===3){
+
+ player.pauseVideo();
+
  }
 
- el('syncStatus').textContent='Aggiornamento brano del DJ...';
+ el('syncStatus').textContent=
+ 'Il DJ ha messo in pausa la musica';
+
+ return;
+
+ }
+
+ if(audioBlocked&&!force){
+
+ el('activateAudio').hidden=false;
+
+ return;
+
+ }
+
+ if(waitingForPlayback&&!force)return;
+
+ if(state===3&&!force&&currentVideo===video)return;
+
+ if(currentVideo!==video){
+
+ if(!force&&now-lastCorrection<4000)return;
+
+ lastCorrection=now;
+
+ lastPlayAttempt=now;
+
+ player.loadVideoById({
+
+ videoId:video,
+
+ startSeconds:target
+
+ });
+
+ checkPlaybackStarted();
+
+ el('syncStatus').textContent=
+ 'Collegamento al brano del DJ...';
 
  return;
 
@@ -1647,42 +1932,41 @@ function syncListener(force=false){
  ?Math.min(target,Math.max(0,duration-1))
  :target;
 
- if(force||difference>5){
+ if(force||(difference>6&&now-lastCorrection>10000)){
 
  lastCorrection=now;
- applyingRemoteUntil=now+4000;
 
  player.seekTo(safeTarget,true);
 
  }
 
- if(sharedMusic.is_playing){
-
  if(state!==1&&state!==3){
 
- applyingRemoteUntil=now+4000;
+ if(force||now-lastPlayAttempt>6000){
+
+ lastPlayAttempt=now;
+
  player.playVideo();
 
- }
-
- el('syncStatus').textContent='🎧 Collegato al DJ • sincronizzazione approssimativa';
-
- }else{
-
- if(state===1||state===3){
-
- applyingRemoteUntil=now+4000;
- player.pauseVideo();
+ checkPlaybackStarted();
 
  }
 
- el('syncStatus').textContent='Il DJ ha messo in pausa la musica.';
+ }else if(state===1){
+
+ el('activateAudio').hidden=true;
+
+ el('syncStatus').textContent=
+ '🟢 In diretta con il DJ';
 
  }
 
  }catch(error){
 
- el('syncStatus').textContent='Premi Segui il DJ per riprovare.';
+ el('activateAudio').hidden=false;
+
+ el('syncStatus').textContent=
+ 'Premi Attiva audio per riprovare';
 
  }
 
@@ -1701,18 +1985,23 @@ async function enter(session,force=false){
  const nextUser=session?.user||null;
 
  if(!force&&nextUser&&activeUserId===nextUser.id&&!el('club').hidden){
+
  return;
+
  }
 
  const v=++version;
 
  clearInterval(refreshTimer);
+
  clearInterval(masterTimer);
+
  clearInterval(listenerTimer);
 
  if(channel){
 
  const oldChannel=channel;
+
  channel=null;
 
  await db.removeChannel(oldChannel);
@@ -1722,32 +2011,45 @@ async function enter(session,force=false){
  if(v!==version)return;
 
  user=nextUser;
+
  admin=false;
+
  activeUserId=null;
 
  el('club').hidden=true;
+
  el('entry').hidden=false;
+
  el('djToggle').hidden=true;
+
  el('entryLogout').hidden=!user;
+
  el('authForm').hidden=!!user;
+
  el('profileForm').hidden=true;
 
  if(el('djPanel').open){
+
  el('djPanel').close();
+
  }
 
  el('chat').replaceChildren();
+
  displayedMessages.clear();
 
  el('peopleList').replaceChildren();
+
  el('onlineCount').textContent='0';
 
  resetMusic();
+
  stopPink();
 
  if(!user){
 
  status('');
+
  return;
 
  }
@@ -1755,9 +2057,13 @@ async function enter(session,force=false){
  status('Caricamento account...');
 
  const {data:profile,error}=await db
+
  .from('profiles')
+
  .select('username')
+
  .eq('id',user.id)
+
  .maybeSingle();
 
  if(v!==version)return;
@@ -1765,6 +2071,7 @@ async function enter(session,force=false){
  if(error){
 
  status(error.message);
+
  return;
 
  }
@@ -1772,7 +2079,9 @@ async function enter(session,force=false){
  if(!profile){
 
  el('profileForm').hidden=false;
+
  status('Scegli il tuo nickname.');
+
  return;
 
  }
@@ -1780,32 +2089,45 @@ async function enter(session,force=false){
  const role=await db.rpc('is_admin');
 
  const wallet=await db
+
  .from('wallets')
+
  .select('credits,pista_points')
+
  .eq('user_id',user.id)
+
  .maybeSingle();
 
  if(v!==version)return;
 
  if(role.error||wallet.error||!wallet.data){
 
- status(role.error?.message||wallet.error?.message||'Portafoglio non trovato.');
+ status(
+ role.error?.message||
+ wallet.error?.message||
+ 'Portafoglio non trovato.'
+ );
+
  return;
 
  }
 
  admin=role.data===true;
+
  activeUserId=user.id;
 
  el('balance').textContent=wallet.data.credits;
+
  el('walletBalance').textContent=wallet.data.credits;
+
  el('pointsValue').textContent=wallet.data.pista_points;
 
  el('myName').textContent=profile.username;
+
  el('djToggle').hidden=!admin;
- el('listenerControls').hidden=admin;
 
  el('entry').hidden=true;
+
  el('club').hidden=false;
 
  showPage('home');
@@ -1813,7 +2135,9 @@ async function enter(session,force=false){
  const activeChannel=db.channel('adriatik-pista',{
 
  config:{
+
  presence:{key:user.id}
+
  }
 
  });
@@ -1847,7 +2171,9 @@ async function enter(session,force=false){
  activeChannel.on('postgres_changes',{
 
  event:'INSERT',
+
  schema:'public',
+
  table:'messages'
 
  },()=>refreshChat(v));
@@ -1855,7 +2181,9 @@ async function enter(session,force=false){
  activeChannel.on('postgres_changes',{
 
  event:'UPDATE',
+
  schema:'public',
+
  table:'club_settings'
 
  },payload=>{
@@ -1871,10 +2199,13 @@ async function enter(session,force=false){
  if(state==='SUBSCRIBED'&&v===version){
 
  await activeChannel.track({
+
  nickname:profile.username
+
  });
 
  refreshChat(v);
+
  refreshClub(v);
 
  }
@@ -1882,11 +2213,13 @@ async function enter(session,force=false){
  });
 
  refreshChat(v);
+
  refreshClub(v);
 
  refreshTimer=setInterval(()=>{
 
  refreshChat(v);
+
  refreshClub(v);
 
  },30000);
@@ -1894,15 +2227,19 @@ async function enter(session,force=false){
  masterTimer=setInterval(()=>{
 
  if(admin&&masterActive){
+
  publishPlayback();
+
  }
 
  },8000);
 
  listenerTimer=setInterval(()=>{
 
- if(!admin&&following){
+ if(!admin){
+
  syncListener();
+
  }
 
  },6000);
@@ -1914,9 +2251,13 @@ async function refreshChat(v){
  const request=++chatRequest;
 
  const {data,error}=await db
+
  .from('messages')
+
  .select('id,message,profiles(username)')
+
  .order('id',{ascending:false})
+
  .limit(80);
 
  if(v!==version||request!==chatRequest)return;
@@ -1924,6 +2265,7 @@ async function refreshChat(v){
  if(error){
 
  console.error(error.message);
+
  return;
 
  }
@@ -1931,9 +2273,13 @@ async function refreshChat(v){
  for(const message of data.reverse()){
 
  addMessage(
+
  message.profiles?.username||'Utente',
+
  message.message,
+
  message.id
+
  );
 
  }
@@ -1947,7 +2293,9 @@ function receiveClub(data){
  if(sharedMusic?.updated_at&&data.updated_at){
 
  if(Date.parse(data.updated_at)<Date.parse(sharedMusic.updated_at)){
+
  return;
+
  }
 
  }
@@ -1962,7 +2310,7 @@ function receiveClub(data){
 
  applyMusic(data.youtube_url);
 
- if(!admin&&following){
+ if(!admin){
 
  syncListener();
 
@@ -1973,9 +2321,13 @@ function receiveClub(data){
 async function refreshClub(v){
 
  const {data,error}=await db
+
  .from('club_settings')
+
  .select('*')
+
  .eq('id',1)
+
  .single();
 
  if(v!==version||error)return;
@@ -1983,6 +2335,18 @@ async function refreshClub(v){
  receiveClub(data);
 
 }
+
+document.addEventListener('visibilitychange',()=>{
+
+ if(!document.hidden&&user&&!admin){
+
+ refreshClub(version);
+
+ }
+
+});
+
+/* LOGIN */
 
 el('authForm').onsubmit=async e=>{
 
@@ -1997,6 +2361,7 @@ el('authForm').onsubmit=async e=>{
  const {error}=await db.auth.signInWithPassword({
 
  email:el('email').value.trim(),
+
  password:el('password').value
 
  });
@@ -2024,10 +2389,13 @@ el('signup').onclick=async()=>{
  const {data,error}=await db.auth.signUp({
 
  email:el('email').value.trim(),
+
  password:el('password').value,
 
  options:{
+
  emailRedirectTo:location.origin+'/'
+
  }
 
  });
@@ -2065,6 +2433,7 @@ el('profileForm').onsubmit=async e=>{
  if(nickname.length<3||nickname.length>24){
 
  status('Il nickname deve contenere da 3 a 24 caratteri.');
+
  return;
 
  }
@@ -2072,6 +2441,7 @@ el('profileForm').onsubmit=async e=>{
  const {error}=await db.from('profiles').insert({
 
  id:user.id,
+
  username:nickname
 
  });
@@ -2079,6 +2449,7 @@ el('profileForm').onsubmit=async e=>{
  if(error){
 
  status(error.message);
+
  return;
 
  }
@@ -2108,13 +2479,17 @@ async function logout(){
 }
 
 el('logout').onclick=logout;
+
 el('entryLogout').onclick=logout;
+
+/* INVIO MESSAGGI */
 
 el('chatForm').onsubmit=async e=>{
 
  e.preventDefault();
 
  const input=el('message');
+
  const message=input.value.trim();
 
  if(!user||!message)return;
@@ -2128,6 +2503,7 @@ el('chatForm').onsubmit=async e=>{
  const {error}=await db.from('messages').insert({
 
  user_id:user.id,
+
  message:message
 
  });
@@ -2135,6 +2511,7 @@ el('chatForm').onsubmit=async e=>{
  if(error){
 
  alert(error.message);
+
  return;
 
  }
