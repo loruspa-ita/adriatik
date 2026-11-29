@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.4.2 - Virtual Bar</title>
+<title>ADRIATIK 4.5 - Private Chat</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -615,7 +615,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 
 </header>
 
-<div class="version">VERSIONE 4.4.2 • VIRTUAL BAR</div>
+<div class="version">VERSIONE 4.5 • PRIVATE CHAT</div>
 
 <section id="entry" class="auth">
 
@@ -810,7 +810,7 @@ In attesa della musica del DJ
 
 <h3>MESSAGGI PRIVATI</h3>
 
-<p class="muted">Funzionalità in preparazione.</p>
+<p id="pmStatus" class="muted" role="status"></p><div id="pmRequests"></div><div id="pmThreads"></div><div id="pmConversation" hidden><h3 id="pmTitle"></h3><div id="pmMessages" class="chat"></div><form id="pmForm" class="composer"><input id="pmInput" maxlength="1000" placeholder="Messaggio privato" required><button>➤</button></form></div><h3 style="margin-top:20px">UTENTI BLOCCATI</h3><div id="pmBlocked"></div>
 
 </div>
 
@@ -876,7 +876,7 @@ In attesa della musica del DJ
 </button>
 
 <button data-page="private" onclick="showPage('private')">
-<span>✉</span>Privati
+<span>✉ <small id="pmBadge" hidden style="color:#ff7373;font-size:12px"></small></span>Privati
 </button>
 
 <button data-page="wallet" onclick="showPage('wallet')">
@@ -1025,6 +1025,7 @@ function showPage(id){
  });
 
  window.scrollTo(0,0);
+ if(id==='private')refreshPrivate();
 
 }
 
@@ -2159,7 +2160,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
- resetBar();
+ resetBar(); resetPrivate();
 
  if(!user){
 
@@ -2275,7 +2276,7 @@ async function enter(session,force=false){
  onlineIds=Object.keys(state); updateRecipients();
  el('peopleList').replaceChildren();
 
- for(const entries of Object.values(state)){
+ for(const [uid,entries] of Object.entries(state)){
 
  const row=document.createElement('div');
 
@@ -2283,7 +2284,7 @@ async function enter(session,force=false){
 
  row.textContent='🟢 '+String(entries[0]?.nickname||'Utente');
 
- el('peopleList').append(row);
+ if(uid!==user.id){const b=pmButton('✉ Privato',()=>pmAction('request_private',{p_receiver:uid}));row.append(b);} el('peopleList').append(row);
 
  }
 
@@ -2312,11 +2313,12 @@ async function enter(session,force=false){
  if(v!==version)return;
 
  receiveClub(payload.new);
- if(payload.old?.is_open!==payload.new?.is_open){refreshChat(v);refreshBar(v);}
+ if(payload.old?.is_open!==payload.new?.is_open){refreshChat(v);refreshBar(v); refreshPrivate();}
 
  });
 
  for(const table of ['gifts','wallets','free_chupitos','club_sessions']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshBar(v));
+ for(const table of ['private_requests','private_messages']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshPrivate());
  activeChannel.subscribe(async state=>{
 
  if(state==='SUBSCRIBED'&&v===version){
@@ -2330,7 +2332,7 @@ async function enter(session,force=false){
  refreshChat(v);
 
  refreshClub(v);
- refreshBar(v);
+ refreshBar(v); refreshPrivate();
 
  }
 
@@ -2339,7 +2341,7 @@ async function enter(session,force=false){
  refreshChat(v);
 
  refreshClub(v);
- refreshBar(v);
+ refreshBar(v); refreshPrivate();
 
  refreshTimer=setInterval(()=>{
 
@@ -2438,6 +2440,7 @@ function receiveClub(data){
 
  const resumed=!previousRemotePlaying&&data.is_playing;
 
+ if(sharedMusic?.is_open!==data.is_open){resetPrivate();refreshPrivate();}
  sharedMusic=data;
 
  previousRemotePlaying=!!data.is_playing;
@@ -2726,13 +2729,38 @@ async function setClub(open){
  if(result.data.is_open!==open)throw new Error('Lo stato nel database non corrisponde al comando.');
  if(v!==version)return;
  el('clubStatus').textContent=open?'● APERTO':'● CHIUSO';
- await refreshChat(v); await refreshBar(v);
+ await refreshChat(v); await refreshBar(v); await refreshPrivate();
  barMessage(open?'Serata aperta!':'Serata chiusa.');
  alert(open?'Discoteca aperta!':'Discoteca chiusa!');
  }catch(e){console.error(e);alert('Errore gestione serata: '+(e.message||String(e)));barMessage(e.message||String(e));}
  finally{barBusy=false;}
 }
 async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Number(el('creditAmount').value);if(!id||!Number.isInteger(n)||n<1||n>10000){barMessage('Seleziona utente e importo valido.');return;}await barAction(async()=>{const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:n});if(error)throw error;barMessage('Crediti di prova assegnati.');});}
+
+
+/* PRIVATE CHAT */
+let pmPeer=null,pmSeq=0,pmBusy=false,pmSeen=new Set(),pmSession=null;
+function pmButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
+function resetPrivate(){pmSeq++;pmPeer=null;pmSession=null;pmSeen.clear();for(const id of ['pmRequests','pmThreads','pmMessages','pmBlocked'])el(id).replaceChildren();el('pmConversation').hidden=true;el('pmBadge').hidden=true;el('pmInput').value='';el('pmStatus').textContent='';}
+function pmName(id){return profiles.find(p=>p.id===id)?.username||'Utente';}
+async function pmAction(rpc,args){if(pmBusy||!user)return;pmBusy=true;const v=version;try{const {error}=await db.rpc(rpc,args);if(error)throw error;if(v!==version)return;el('pmStatus').textContent='Operazione completata';showPage('private');await refreshPrivate();}catch(e){if(v===version)alert(e.message||'Operazione non riuscita');}finally{pmBusy=false;}}
+async function refreshPrivate(){if(!user||!activeUserId)return;const v=version,seq=++pmSeq,uid=user.id;try{
+const res=await Promise.all([db.from('club_sessions').select('id').is('ended_at',null).maybeSingle(),db.from('private_requests').select('*').order('id'),db.from('private_messages').select('*').order('id',{ascending:false}).limit(300),db.from('blocked_users').select('blocked_id')]);
+if(v!==version||seq!==pmSeq)return;for(const r of res)if(r.error)throw r.error;
+const [session,requests,messages,blocked]=res.map(r=>r.data);const sid=session?.id??null;if(pmSession!==sid){pmPeer=null;pmSeen.clear();el('pmInput').value='';pmSession=sid;}
+const active=requests.filter(r=>sid!==null&&r.session_id===sid);const peer=r=>r.sender_id===uid?r.receiver_id:r.sender_id;
+for(const id of ['pmRequests','pmThreads','pmBlocked'])el(id).replaceChildren();
+function row(id,label,buttons){const d=document.createElement('div');d.className='person';const t=document.createElement('span');t.textContent=label;d.append(t,...buttons);el(id).append(d);}
+const block=id=>{if(confirm('Bloccare questo utente e cancellare la conversazione?'))pmAction('block_user',{p_user:id});};
+for(const r of active){const id=peer(r);if(r.status==='pending'){row('pmRequests',pmName(id)+(r.receiver_id===uid?' ti invita':' · In attesa'),r.receiver_id===uid?[pmButton('Accetta',()=>pmAction('respond_private',{p_request:r.id,p_accept:true})),pmButton('Rifiuta',()=>pmAction('respond_private',{p_request:r.id,p_accept:false})),pmButton('Blocca',()=>block(id))]:[]);}if(r.status==='accepted'){row('pmThreads',pmName(id),[pmButton('Apri',()=>{pmPeer=id;el('pmInput').value='';refreshPrivate();}),pmButton('Blocca',()=>block(id))]);}}
+for(const b of blocked)row('pmBlocked',pmName(b.blocked_id),[pmButton('Sblocca',()=>pmAction('unblock_user',{p_user:b.blocked_id}))]);
+const accepted=active.filter(r=>r.status==='accepted').map(peer);if(!accepted.includes(pmPeer))pmPeer=null;
+const valid=messages.filter(m=>accepted.includes(m.sender_id===uid?m.receiver_id:m.sender_id));
+const viewing=el('private').classList.contains('active');el('pmConversation').hidden=!pmPeer;el('pmMessages').replaceChildren();if(pmPeer){el('pmTitle').textContent=pmName(pmPeer);for(const m of valid.slice().reverse().filter(m=>m.sender_id===pmPeer||m.receiver_id===pmPeer)){const d=document.createElement('div');d.className='message';d.textContent=(m.sender_id===uid?'Tu':pmName(m.sender_id))+': '+m.message;el('pmMessages').append(d);if(viewing)pmSeen.add(m.id);}el('pmMessages').scrollTop=el('pmMessages').scrollHeight;}
+const count=active.filter(r=>r.status==='pending'&&r.receiver_id===uid).length+valid.filter(m=>m.receiver_id===uid&&!pmSeen.has(m.id)).length;el('pmBadge').textContent=count;el('pmBadge').hidden=!count;
+if(!sid)el('pmStatus').textContent='Serata chiusa';else if(!active.length)el('pmStatus').textContent='Scegli una persona nella lista Presenti.';
+}catch(e){if(v===version&&seq===pmSeq)el('pmStatus').textContent=e.message||'Errore messaggi privati';}}
+el('pmForm').onsubmit=async e=>{e.preventDefault();const text=el('pmInput').value.trim(),id=pmPeer;if(!text||!id||pmBusy)return;pmBusy=true;const v=version;try{const {error}=await db.rpc('send_private',{p_receiver:id,p_message:text});if(error)throw error;if(v===version&&pmPeer===id)el('pmInput').value='';}catch(e){if(v===version)alert(e.message||'Invio non riuscito');}finally{pmBusy=false;if(v===version)refreshPrivate();}};
 
 /* AVVIO ADRIATIK */
 
