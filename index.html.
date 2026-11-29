@@ -1,0 +1,546 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180d29">
+<title>ADRIATIK - Virtual Disco Club</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#130b20;
+ color:white;
+ font-family:Arial,sans-serif;
+}
+.app{
+ max-width:540px;
+ margin:auto;
+ min-height:100dvh;
+ padding-bottom:95px;
+ background:linear-gradient(160deg,#28143e,#130b20);
+}
+header{
+ text-align:center;
+ padding:25px 12px 20px;
+ background:linear-gradient(155deg,#201044,#66205f,#35204e);
+}
+.logo{
+ font-size:clamp(38px,12vw,65px);
+ font-weight:900;
+ font-style:italic;
+ letter-spacing:-3px;
+ color:#fff;
+ text-shadow:0 0 8px #ff39ce,0 0 24px #ff39ce;
+}
+.subtitle{
+ font-size:12px;
+ letter-spacing:4px;
+ margin-top:5px;
+}
+.tagline{
+ color:#e4b7f4;
+ font-size:12px;
+ margin-top:12px;
+}
+.status{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:8px;
+ padding:12px;
+ font-size:13px;
+ background:#211330;
+}
+.live{
+ color:#ff599f;
+ font-weight:bold;
+}
+.credits{color:#ffd675;font-weight:bold}
+.panel{
+ background:#ffffff08;
+ border:1px solid #ffffff20;
+ border-radius:16px;
+ margin:12px;
+ padding:14px;
+}
+.player{
+ display:flex;
+ align-items:center;
+ gap:14px;
+}
+.disc{
+ font-size:45px;
+ animation:spin 8s linear infinite;
+}
+@keyframes spin{
+ to{transform:rotate(360deg)}
+}
+.muted{color:#bdaacb;font-size:12px}
+h3{
+ margin:0 0 12px;
+ font-size:15px;
+ letter-spacing:1px;
+}
+button{
+ border:0;
+ border-radius:12px;
+ padding:12px;
+ background:#8b2bc2;
+ color:white;
+ font-size:14px;
+ cursor:pointer;
+ font-weight:bold;
+ touch-action:manipulation;
+}
+button:active{transform:scale(.97)}
+.chat{
+ height:240px;
+ overflow-y:auto;
+ font-size:14px;
+ line-height:1.5;
+}
+.message{
+ padding:8px 0;
+ border-bottom:1px solid #ffffff09;
+ overflow-wrap:anywhere;
+}
+.username{color:#65dafa;font-weight:bold}
+.system{color:#ffa4df;font-style:italic}
+.composer{
+ display:flex;
+ gap:8px;
+ margin-top:10px;
+}
+input{
+ background:#ffffff0b;
+ color:white;
+ border:1px solid #ffffff22;
+ border-radius:12px;
+ padding:12px;
+ font-size:16px;
+ min-width:0;
+ width:100%;
+}
+.free{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:10px;
+ background:linear-gradient(120deg,#542047,#302044);
+}
+.free strong{font-size:14px}
+.bar{
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:7px;
+}
+.drink{
+ background:#ffffff09;
+ border:1px solid #ffffff20;
+ border-radius:14px;
+ padding:12px 3px;
+ text-align:center;
+ min-width:0;
+}
+.drink .emoji{
+ font-size:34px;
+ height:45px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+}
+.drinkname{
+ font-size:11px;
+ height:34px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+}
+.price{
+ font-size:12px;
+ color:#ffd675;
+ font-weight:bold;
+}
+.pill{
+ display:inline-flex;
+ width:37px;
+ height:37px;
+ border-radius:50%;
+ background:linear-gradient(145deg,#ffa9d8,#d74695);
+ box-shadow:0 4px 0 #9c2869,inset 0 0 0 2px #ffbce0;
+ align-items:center;
+ justify-content:center;
+}
+.pill svg{width:26px;height:26px}
+nav{
+ position:fixed;
+ bottom:0;
+ left:50%;
+ transform:translateX(-50%);
+ width:100%;
+ max-width:540px;
+ display:flex;
+ justify-content:space-around;
+ background:#21132f;
+ border-top:1px solid #673981;
+ padding:12px 4px calc(12px + env(safe-area-inset-bottom));
+ z-index:20;
+}
+nav button{
+ background:transparent;
+ font-size:11px;
+ padding:5px;
+ flex:1;
+ color:#e0cbe9;
+}
+nav span{
+ display:block;
+ font-size:23px;
+ margin-bottom:5px;
+}
+nav button.active{color:#ff81da}
+.page{display:none}
+.page.active{display:block}
+.person{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ padding:14px 0;
+ border-bottom:1px solid #ffffff18;
+}
+.pack{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:12px;
+ margin:10px 0;
+ border:1px solid #ffffff20;
+ border-radius:12px;
+}
+dialog{
+ width:90%;
+ max-width:420px;
+ border:1px solid #b65bdf;
+ background:#291638;
+ color:white;
+ border-radius:20px;
+ padding:22px;
+}
+dialog::backdrop{background:#000a}
+dialog button{
+ width:100%;
+ margin-top:8px;
+}
+#effect{
+ display:none;
+ position:fixed;
+ inset:0;
+ pointer-events:none;
+ z-index:30;
+ background:conic-gradient(
+ #ff00a955,#5428ff55,#00ffe955,#ff00a955
+ );
+}
+#effect.on{
+ display:block;
+ animation:psycho 5s ease-in-out infinite;
+}
+@keyframes psycho{
+ 0%,100%{opacity:.15}
+ 50%{opacity:.65}
+}
+#stopEffect{
+ display:none;
+ position:fixed;
+ top:15px;
+ right:15px;
+ z-index:40;
+ background:#21132f;
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{
+ animation:none!important;
+ }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+<header>
+ <div class="logo">Adriatik</div>
+ <div class="subtitle">VIRTUAL DISCO CLUB</div>
+ <div class="tagline">La notte è ancora nostra.</div>
+</header>
+
+<div class="status">
+ <span class="live">● DEMO</span>
+ <span>👥 4 in pista</span>
+ <span class="credits" onclick="showPage('wallet')">
+ 🪙 <span id="balance">350</span> ＋
+ </span>
+</div>
+
+<div class="panel player">
+ <div class="disc">💿</div>
+ <div>
+  <strong>Dance anni '90</strong>
+  <div class="muted">Lettore musicale da collegare</div>
+ </div>
+</div>
+
+<section id="home" class="page active">
+ <div class="panel">
+  <h3>💬 CHAT DELLA PISTA</h3>
+  <div class="chat" id="chat">
+   <div class="message"><span class="username">Marco78:</span> Che ricordi ragazzi! 😎</div>
+   <div class="message"><span class="username">Sabrina82:</span> Riccione 1998 ❤️</div>
+   <div class="message"><span class="username">Max76:</span> Alzate il volume! 🔥</div>
+   <div class="message"><span class="username">Elisa77:</span> Un tuffo negli anni '90!</div>
+  </div>
+  <form class="composer" id="chatForm">
+   <input id="message" placeholder="Scrivi un messaggio..." maxlength="300" autocomplete="off">
+   <button type="submit">➤</button>
+  </form>
+ </div>
+
+ <div class="panel free">
+  <div>
+   <strong>🎁 Il tuo chupito omaggio!</strong>
+   <div class="muted">Da offrire durante la live</div>
+  </div>
+  <button id="freeButton" onclick="freeGift()">Offri</button>
+ </div>
+
+ <div class="panel">
+  <h3>🍸 VIRTUAL BAR</h3>
+  <div class="bar" id="bar"></div>
+ </div>
+</section>
+
+<section id="people" class="page">
+ <div class="panel">
+  <h3>👥 PRESENTI IN PISTA</h3>
+  <p class="muted">Profili dimostrativi</p>
+  <div id="peopleList"></div>
+ </div>
+</section>
+
+<section id="gifts" class="page">
+ <div class="panel">
+  <h3>🎁 OFFRI UN REGALO</h3>
+  <div class="bar" id="giftBar"></div>
+ </div>
+</section>
+
+<section id="private" class="page">
+ <div class="panel">
+  <h3>💌 MESSAGGI PRIVATI</h3>
+  <p class="muted">Le conversazioni private saranno disponibili dopo il collegamento al database.</p>
+ </div>
+</section>
+
+<section id="wallet" class="page">
+ <div class="panel">
+  <h3>🪙 ADRIATIK WALLET</h3>
+  <p>Il tuo saldo: <strong id="walletBalance">350</strong> crediti</p>
+  <div class="pack">
+   <strong>500 crediti</strong>
+   <button onclick="recharge(500)">5,00 €</button>
+  </div>
+  <div class="pack">
+   <strong>1.000 crediti</strong>
+   <button onclick="recharge(1000)">10,00 €</button>
+  </div>
+  <div class="pack">
+   <strong>2.000 crediti</strong>
+   <button onclick="recharge(2000)">20,00 €</button>
+  </div>
+  <p class="muted">💳 Ricariche dimostrative. Nessun pagamento reale.</p>
+ </div>
+</section>
+
+<nav>
+ <button class="active" data-page="home" onclick="showPage('home')"><span>🏠</span>Pista</button>
+ <button data-page="people" onclick="showPage('people')"><span>👥</span>Presenti</button>
+ <button data-page="gifts" onclick="showPage('gifts')"><span>🎁</span>Offri</button>
+ <button data-page="private" onclick="showPage('private')"><span>✉️</span>Privati</button>
+ <button data-page="wallet" onclick="showPage('wallet')"><span>🪙</span>Crediti</button>
+</nav>
+</div>
+
+<dialog id="giftDialog">
+ <h3 id="giftTitle"></h3>
+ <p>A chi vuoi offrirlo?</p>
+ <div id="recipients"></div>
+ <button onclick="document.getElementById('giftDialog').close()">Annulla</button>
+</dialog>
+
+<div id="effect"></div>
+<button id="stopEffect" onclick="stopPink()">Interrompi effetto</button>
+
+<script>
+const users=['Marco78','Sabrina82','Max76','Elisa77'];
+
+const pinkIcon=`<span class="pill">
+<svg viewBox="0 0 40 40">
+<g fill="#a82d70">
+<ellipse cx="13" cy="12" rx="5" ry="11" transform="rotate(-20 13 12)"/>
+<ellipse cx="26" cy="12" rx="5" ry="11" transform="rotate(20 26 12)"/>
+<ellipse cx="20" cy="27" rx="13" ry="10"/>
+</g>
+<circle cx="15" cy="25" r="2" fill="#ffb5d8"/>
+<circle cx="25" cy="25" r="2" fill="#ffb5d8"/>
+</svg></span>`;
+
+const beerIcon=`<svg width="35" height="43" viewBox="0 0 40 50">
+<path d="M5 5 L10 46 H30 L35 5 Z" fill="#ffffff15" stroke="#eeeeff" stroke-width="2"/>
+<path d="M8 15 L12 43 H28 L32 15 Z" fill="#efa627"/>
+<path d="M7 9 Q12 4 17 9 Q23 3 28 9 L33 8 L32 17 H8 Z" fill="#fff1d2"/>
+</svg>`;
+
+const drinks=[
+ {name:'Chupito',icon:'🥃',price:25},
+ {name:'Birra',icon:beerIcon,price:50},
+ {name:'Angelo Azzurro',icon:'🍸',price:100},
+ {name:'Pink Bunny',icon:pinkIcon,price:200}
+];
+
+let balance=350;
+let freeAvailable=true;
+let selected=null;
+let effectTimer;
+
+function updateBalance(){
+ document.getElementById('balance').textContent=balance;
+ document.getElementById('walletBalance').textContent=balance;
+}
+
+function showPage(id){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ document.querySelectorAll('nav button').forEach(b=>{
+  b.classList.toggle('active',b.dataset.page===id);
+ });
+}
+
+function renderBar(id){
+ document.getElementById(id).innerHTML=drinks.map((d,i)=>`
+ <button class="drink" onclick="chooseGift(${i})">
+ <div class="emoji">${d.icon}</div>
+ <div class="drinkname">${d.name}</div>
+ <div class="price">${d.price} 🪙</div>
+ </button>`).join('');
+}
+renderBar('bar');
+renderBar('giftBar');
+
+document.getElementById('peopleList').innerHTML=users.map(u=>`
+ <div class="person">
+ <span>🟢 ${u}</span>
+ <button onclick="showPage('gifts')">🎁 Offri</button>
+ </div>`).join('');
+
+function addMessage(name,text,system=false){
+ const chat=document.getElementById('chat');
+ const line=document.createElement('div');
+ line.className=system?'message system':'message';
+ if(name){
+  const n=document.createElement('span');
+  n.className='username';
+  n.textContent=name+': ';
+  line.appendChild(n);
+ }
+ line.appendChild(document.createTextNode(text));
+ chat.appendChild(line);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+document.getElementById('chatForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const input=document.getElementById('message');
+ if(!input.value.trim())return;
+ addMessage('Tu',input.value.trim());
+ input.value='';
+});
+
+function chooseGift(i){
+ selected={...drinks[i],free:false};
+ openGift();
+}
+
+function freeGift(){
+ if(!freeAvailable)return;
+ selected={...drinks[0],price:0,free:true};
+ openGift();
+}
+
+function openGift(){
+ document.getElementById('giftTitle').textContent=
+ selected.name+' · '+selected.price+' crediti';
+ const recipients=document.getElementById('recipients');
+ recipients.replaceChildren();
+ const names=selected.free?users:['Me stesso',...users];
+ names.forEach(name=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>sendGift(name);
+  recipients.appendChild(button);
+ });
+ document.getElementById('giftDialog').showModal();
+}
+
+function sendGift(name){
+ if(balance<selected.price){
+  alert('Crediti insufficienti!');
+  return;
+ }
+ if(selected.free&&!freeAvailable)return;
+ balance-=selected.price;
+ updateBalance();
+
+ if(selected.free){
+  freeAvailable=false;
+  document.getElementById('freeButton').disabled=true;
+  document.getElementById('freeButton').textContent='Usato';
+ }
+
+ if(selected.name==='Pink Bunny'&&name==='Me stesso'){
+  addMessage('','🐰 Tu ti sei appena calato un Pink Bunny!',true);
+  startPink();
+ }else if(name==='Me stesso'){
+  addMessage('','🎉 Hai scelto '+selected.name,true);
+ }else{
+  addMessage('','🎁 Regalo dimostrativo inviato a '+name,true);
+ }
+
+ document.getElementById('giftDialog').close();
+ showPage('home');
+}
+
+function recharge(amount){
+ if(confirm('Aggiungere '+amount+' crediti DEMO? Nessun addebito reale.')){
+  balance+=amount;
+  updateBalance();
+ }
+}
+
+function startPink(){
+ clearTimeout(effectTimer);
+ document.getElementById('effect').classList.add('on');
+ document.getElementById('stopEffect').style.display='block';
+ effectTimer=setTimeout(stopPink,15000);
+}
+
+function stopPink(){
+ clearTimeout(effectTimer);
+ document.getElementById('effect').classList.remove('on');
+ document.getElementById('stopEffect').style.display='none';
+}
+
+updateBalance();
+</script>
+</body>
+</html>
