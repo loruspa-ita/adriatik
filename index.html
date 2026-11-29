@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
-<title>ADRIATIK 4.5.1 - Private Chat</title>
+<title>ADRIATIK 4.5.2 - Private Chat</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -565,6 +565,35 @@ body:has(#effect.on) nav{
 
 select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} 
 #pmPopup{position:fixed;inset:0;z-index:10000;background:#080410bb;display:grid;place-items:center;padding:20px}#pmPopup[hidden],#pmToast[hidden]{display:none!important}#pmPopupCard{width:min(100%,360px);box-sizing:border-box;background:#241332;border:1px solid #e879f9;border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 35px #d946ef66}#pmPopupCard button{display:block;width:100%;margin:9px 0;padding:12px;border-radius:12px}#pmAccept{background:#087f70;color:white}#pmReject{background:#702344;color:white}#pmToast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(90%,420px);z-index:9999;background:#29143d;color:white;border:1px solid #e879f9;border-radius:14px;padding:14px;box-shadow:0 0 20px #d946ef66;text-align:center}
+
+/* 4.5.2: player permanente e chat in primo piano */
+#liveLayout{display:grid;grid-template-columns:minmax(200px, 2fr) minmax(0,3fr);gap:8px;margin:8px 10px;align-items:start}
+#liveMusic,#pistaChat{min-width:0}
+#liveMusic .panel,#pistaChat{margin:0;padding:9px}
+#liveMusic .player{gap:7px}
+#liveMusic .vinyl{width:30px;height:30px}
+#liveMusic .equalizer{display:none}
+#liveMusic #youtubeBox{width:100%;max-width:none;margin:7px 0 0;border:0;border-radius:8px}
+#liveMusic .audioControls{padding:7px}
+#pistaChat #chat{height:clamp(200px,35dvh,310px)}
+#pistaChat .composer{gap:4px}
+#pistaChat .composer input{padding:9px 6px}
+#pistaChat .composer button{width:34px;padding:7px}
+#pistaChat .avatar{width:20px;height:20px;font-size:10px}
+#liveLayout.musicOnly{grid-template-columns:minmax(0,1fr)}
+#liveLayout.musicOnly #youtubeBox{max-width:360px;margin:7px auto}
+@media(max-width:439px){
+ #liveLayout{grid-template-columns:minmax(0,1fr)}
+ #pistaChat{grid-row:1}
+ #liveMusic #youtubeBox{max-width:360px;margin:7px auto}
+ #pistaChat #chat{height:clamp(150px,27dvh,230px)}
+}
+@media(max-width:540px){
+ header{height:112px}
+ .brand{padding-top:10px}
+ .logo{font-size:clamp(38px,11vw,55px)}
+ .tagline{margin-top:5px}
+}
 </style>
 </head>
 
@@ -617,7 +646,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 
 </header>
 
-<div class="version">VERSIONE 4.5.1 • PRIVATE CHAT</div>
+<div class="version">VERSIONE 4.5.2 • PRIVATE CHAT</div>
 
 <section id="entry" class="auth">
 
@@ -693,6 +722,7 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
+<div id="liveLayout"><div id="liveMusic">
 <div class="panel player">
 
 <div class="vinyl"></div>
@@ -734,9 +764,8 @@ In attesa della musica del DJ
 
 </div>
 
-<div class="panel" id="incoming" hidden></div><p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
-
-<div class="panel">
+</div>
+<div class="panel" id="pistaChat">
 
 <h3>CHAT DELLA PISTA</h3>
 
@@ -751,6 +780,9 @@ In attesa della musica del DJ
 </form>
 
 </div>
+
+</div>
+<div class="panel" id="incoming" hidden></div><p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
 
 <div class="panel free" id="freePanel">
 
@@ -1018,6 +1050,8 @@ function renderBar(id){
 }
 
 function showPage(id){
+ el('liveLayout').classList.toggle('musicOnly',id!=='home');
+ el('pistaChat').hidden=id!=='home';
 
  document.querySelectorAll('.page').forEach(p=>{
  p.classList.toggle('active',p.id===id);
