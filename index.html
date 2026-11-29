@@ -334,7 +334,7 @@ dialog button{
  margin-top:8px;
 }
 
-/* PINK BUNNY EXPERIENCE */
+/* PINK BUNNY EXTREME */
 
 #effect{
  display:none;
@@ -343,19 +343,14 @@ dialog button{
  pointer-events:none;
  z-index:30;
  overflow:hidden;
+ isolation:isolate;
 }
 #effect.on{
  display:block;
  background:
  radial-gradient(ellipse at 20% 30%,#ff00c999,transparent 55%),
- radial-gradient(ellipse at 80% 70%,#00ffcc99,transparent 55%),
- repeating-conic-gradient(
- from 0deg,
- #ff008855 0deg 30deg,
- #6600ff55 30deg 60deg,
- #00ddff55 60deg 90deg
- );
- animation:bunnyTrip 7s ease-in-out infinite;
+ radial-gradient(ellipse at 80% 70%,#00ffcc99,transparent 55%);
+ animation:bunnyTrip 3s ease-in-out infinite;
 }
 #effect.on::before{
  content:'';
@@ -363,28 +358,59 @@ dialog button{
  inset:-60%;
  background:repeating-radial-gradient(
  circle,
- transparent 0px 25px,
- #ff62dd66 30px 38px,
- transparent 45px 65px
+ transparent 0px 30px,
+ #ff62dd55 40px,
+ #9933ff55 55px,
+ transparent 85px
  );
- animation:bunnyWaves 12s linear infinite;
+ animation:bunnyWaves 4s ease-in-out infinite alternate;
 }
 #effect.on::after{
  content:'';
  position:absolute;
- inset:-50%;
- background:repeating-conic-gradient(
+ inset:-70%;
+ background:conic-gradient(
  from 0deg,
- transparent 0deg 30deg,
- #00ffd533 30deg 45deg,
- transparent 45deg 75deg
+ #ff00aa55,
+ #6622ff55,
+ #00ddff55,
+ #00ffaa55,
+ #ffcc0055,
+ #ff00aa55
  );
- animation:bunnySpiral 18s linear infinite;
+ animation:bunnySpiral 5s linear infinite;
+}
+#bunnyTunnel{
+ position:absolute;
+ inset:-40%;
+ background:repeating-radial-gradient(
+ ellipse,
+ transparent 0px,
+ #00eaff33 40px,
+ #ff00bb44 75px,
+ transparent 120px
+ );
+ animation:tunnelZoom 4s ease-in-out infinite alternate;
+}
+#bunnyAurora{
+ position:absolute;
+ inset:-60%;
+ background:conic-gradient(
+ from 45deg,
+ transparent,
+ #00ffcc55,
+ transparent,
+ #ff00dd55,
+ transparent,
+ #7733ff55,
+ transparent
+ );
+ animation:auroraSpin 7s linear infinite;
 }
 #bunnyTitle{
  position:absolute;
- z-index:2;
- top:38%;
+ z-index:3;
+ top:35%;
  left:0;
  width:100%;
  text-align:center;
@@ -402,16 +428,16 @@ dialog button{
 }
 #bunnyTitle span{
  display:block;
- font-size:70px;
+ font-size:80px;
  margin-bottom:12px;
 }
 body:has(#effect.on) .panel,
 body:has(#effect.on) .drink,
 body:has(#effect.on) nav{
- animation:bunnyGlow 6s ease-in-out infinite;
+ animation:bunnyGlow 3s ease-in-out infinite;
 }
 body:has(#effect.on) header{
- animation:bunnyHeader 10s ease-in-out infinite;
+ animation:bunnyHeader 4s ease-in-out infinite;
 }
 @keyframes bunnyTrip{
  0%,100%{
@@ -419,27 +445,35 @@ body:has(#effect.on) header{
   filter:hue-rotate(0deg);
  }
  50%{
-  opacity:.75;
+  opacity:.65;
   filter:hue-rotate(180deg);
  }
 }
 @keyframes bunnyWaves{
- from{transform:rotate(0deg) scale(1)}
- to{transform:rotate(180deg) scale(1.5)}
+ from{transform:rotate(0deg) scale(.8)}
+ to{transform:rotate(90deg) scale(1.5)}
 }
 @keyframes bunnySpiral{
  from{transform:rotate(0deg)}
  to{transform:rotate(-360deg)}
 }
+@keyframes tunnelZoom{
+ from{transform:scale(.7)}
+ to{transform:scale(1.7)}
+}
+@keyframes auroraSpin{
+ from{transform:rotate(0deg)}
+ to{transform:rotate(360deg)}
+}
 @keyframes bunnyTitle{
- 0%{opacity:0;transform:scale(.7)}
- 15%{opacity:1;transform:scale(1)}
+ 0%{opacity:0;transform:scale(.6)}
+ 10%{opacity:1;transform:scale(1)}
  35%{opacity:1;transform:scale(1.1)}
- 60%,100%{opacity:0;transform:scale(1.2)}
+ 60%,100%{opacity:0;transform:scale(1.3)}
 }
 @keyframes bunnyGlow{
- 0%,100%{box-shadow:0 0 12px #ff00bb}
- 50%{box-shadow:0 0 28px #00ffcc}
+ 0%,100%{box-shadow:0 0 15px #ff00bb}
+ 50%{box-shadow:0 0 32px #00ffcc}
 }
 @keyframes bunnyHeader{
  0%,100%{filter:hue-rotate(0deg)}
@@ -478,6 +512,8 @@ body:has(#effect.on) header{
 }
 #youtubeBox{
  display:none;
+ position:relative;
+ z-index:31;
  margin:9px 10px;
  overflow:hidden;
  border-radius:14px;
@@ -553,7 +589,9 @@ body:has(#effect.on) header{
  }
  #effect.on::before,
  #effect.on::after,
- #bunnyTitle{
+ #bunnyTitle,
+ #bunnyTunnel,
+ #bunnyAurora{
  display:none;
  }
  #effect.on{
@@ -822,6 +860,8 @@ Crediti
 </dialog>
 
 <div id="effect" aria-hidden="true">
+ <div id="bunnyTunnel"></div>
+ <div id="bunnyAurora"></div>
  <div id="bunnyTitle">
   <span>🐰</span>
   PINK BUNNY
@@ -1239,7 +1279,7 @@ function sendGift(name){
   );
 
   if(confirm(
-   'Vuoi attivare 15 secondi di effetti visivi in movimento? Puoi interromperli in qualsiasi momento.'
+   'Vuoi attivare 15 secondi di effetti visivi intensi in movimento? Puoi interromperli in qualsiasi momento.'
   )){
    startPink();
   }
@@ -1282,7 +1322,7 @@ function recharge(amount){
  }
 }
 
-/* PINK BUNNY */
+/* PINK BUNNY EXTREME */
 
 function startPink(){
 
@@ -1316,7 +1356,7 @@ function testPink(){
  document.getElementById('djPanel').close();
 
  if(confirm(
- 'Avviare il test degli effetti visivi per 15 secondi?'
+ 'Avviare 15 secondi di effetti visivi intensi in movimento? Il test è gratuito.'
  )){
   startPink();
  }
