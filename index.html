@@ -102,6 +102,13 @@ header{
  border-bottom:1px solid #674079;
 }
 
+.club-status{
+ display:flex;
+ flex-wrap:wrap;
+ gap:2px 8px;
+ align-items:baseline;
+}
+
 .live{
  color:var(--pink);
  font-weight:bold;
@@ -727,7 +734,10 @@ Confermo di avere almeno 18 anni.
 
 <div class="status">
 
-<span class="live" id="clubStatus">● CLUB</span>
+<div class="club-status">
+ <span class="live" id="clubStatus">● CLUB</span>
+ <span id="nextClubOpening" hidden></span>
+</div>
 
 <span>👥 <span id="onlineCount">0</span> in pista</span>
 
@@ -2897,9 +2907,10 @@ function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textConte
 function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
 function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
 async function refreshBar(v=version){if(!user||!activeUserId||v!==version)return;const req=++barRequest,uid=user.id;try{
-const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking')]);
-if(v!==version||req!==barRequest)return;for(const r of results)if(r.error)throw r.error;
-const [pr,session,w,people,gifts,ranks]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
+const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking'),db.rpc('get_next_club_opening')]);
+if(v!==version||req!==barRequest)return;for(const r of results.slice(0,-1))if(r.error)throw r.error;
+const [pr,session,w,people,gifts,ranks,nextOpening]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
+renderNextClubOpening(!session ? nextOpening : null);
 updateLastCall(session);el('balance').textContent=admin?'∞':w.credits;el('walletBalance').textContent=admin?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
 refreshDrinkProgress(session?.id,uid,v,req);
 if(session?.closing_at){
@@ -3358,6 +3369,13 @@ const scheduleInputClock = new Intl.DateTimeFormat('en-CA', {
 let scheduleBusy = false;
 let scheduleRequest = 0;
 
+function renderNextClubOpening(instant) {
+ const label = el('nextClubOpening');
+ const opening = Date.parse(instant);
+ label.hidden = !(opening > Date.now());
+ label.textContent = label.hidden ? '' : 'Prossima apertura · ' + scheduleClock.format(opening);
+}
+
 function scheduleInputValue(instant) {
  const parts = Object.fromEntries(scheduleInputClock.formatToParts(new Date(instant))
   .map(({type,value}) => [type,value]));
@@ -3408,6 +3426,7 @@ async function changeClubSchedule(rpc, params, message) {
   if (currentVersion !== version || !admin) return;
   if (error) throw error;
   status.textContent = message;
+  refreshBar(currentVersion);
   await refreshClubSchedule({fill: true});
  } catch (error) {
   if (currentVersion === version) status.textContent = error.message || 'Operazione non riuscita.';
