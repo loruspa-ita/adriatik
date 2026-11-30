@@ -945,6 +945,15 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <button onclick="loadMusic()">PUBBLICA PLAYLIST</button>
 
+<details>
+ <summary>Coda riservata al DJ</summary>
+ <label for="queueTitle">Nome in coda</label>
+ <input id="queueTitle" maxlength="80" placeholder="Es. Eurodance anni ’90">
+ <button type="button" onclick="addDJQueueItem()">Aggiungi il link alla coda</button>
+ <p id="djQueueStatus" class="muted" role="status"></p>
+ <div id="djQueue"></div>
+</details>
+
 <div class="djControls">
 
 <button onclick="musicCommand('previousVideo')">⏮ Prec.</button>
@@ -1627,12 +1636,13 @@ function openDJ(){
  if(admin){
 
  el('djPanel').showModal();
+ refreshDJQueue();
 
  }
 
 }
 
-async function loadMusic(){
+async function loadMusic({closePanel = true} = {}){
 
  if(!admin||loadingMusic)return;
 
@@ -1719,7 +1729,8 @@ async function loadMusic(){
 
  el('djStatus').textContent='Playlist pubblicata!';
 
- el('djPanel').close();
+ if (closePanel) el('djPanel').close();
+ return true;
 
  }catch(error){
 
@@ -2989,6 +3000,71 @@ async function refreshCashAdmin(){
 
 function openDJStats(){if(!admin)return;el('djPanel').close();el('djStatsPanel').showModal();refreshDJStats();}
 async function refreshDJStats(){if(!admin)return;const v=version;const box=el('djStatsSummary'),list=el('djStatsUsers');box.textContent='Caricamento…';list.replaceChildren();const {data,error}=await db.rpc('dj_user_stats');if(v!==version||!admin)return;if(error){box.textContent=error.message;return;}for(const [label,value] of [['Iscritti con profilo',data.registered],['Presenti ora',onlineIds.length],['Accessi oggi',data.today],['Accessi ultimi 7 giorni',data.week],['Acquirenti test',data.test_buyers]]){const p=document.createElement('p');p.textContent=label+': '+value;box.append(p);}box.firstChild.remove();for(const u of data.users){const p=document.createElement('p');p.textContent=u.username+' • Iscritto: '+new Date(u.registered).toLocaleDateString('it-IT')+' • Ultimo login: '+(u.last_login?new Date(u.last_login).toLocaleString('it-IT'):'—');list.append(p);}}
+
+let queueBusy = false;
+
+async function refreshDJQueue() {
+ if (!admin) return;
+ const currentVersion = version;
+ const {data, error} = await db.from('dj_music_queue')
+  .select('id,title,youtube_url').order('id');
+ if (currentVersion !== version || !admin) return;
+ const box = el('djQueue');
+ box.replaceChildren();
+ if (error) {
+  el('djQueueStatus').textContent = 'Coda temporaneamente non disponibile.';
+  return;
+ }
+ el('djQueueStatus').textContent = data.length ? '' : 'Nessun elemento in coda.';
+ for (const item of data) {
+  const row = document.createElement('div');
+  row.className = 'pack';
+  const title = document.createElement('p');
+  title.textContent = item.title;
+  row.append(title, pmButton('Pubblica in pista', () => withDJQueue(async () => {
+   el('youtubeLink').value = item.youtube_url;
+   if (!await loadMusic({closePanel: false})) return;
+   el('djQueueStatus').textContent = 'Pubblicato in pista.';
+  })), pmButton('Rimuovi', () => withDJQueue(async () => {
+   const {error} = await db.from('dj_music_queue').delete().eq('id', item.id);
+   if (error) throw error;
+   await refreshDJQueue();
+  })));
+  box.append(row);
+ }
+}
+
+async function withDJQueue(action) {
+ if (!admin || queueBusy) return;
+ queueBusy = true;
+ const currentVersion = version;
+ try {
+  await action();
+ } catch (error) {
+  if (currentVersion === version) el('djQueueStatus').textContent = error.message;
+ } finally {
+  queueBusy = false;
+ }
+}
+
+function addDJQueueItem() {
+ const url = el('youtubeLink').value.trim();
+ const music = parseYoutubeLink(url);
+ if (!admin || !music) {
+  el('djQueueStatus').textContent = 'Inserisci un link YouTube valido.';
+  return;
+ }
+ const title = el('queueTitle').value.trim() || (music.type === 'playlist' ? 'Playlist YouTube' : 'Video YouTube');
+ return withDJQueue(async () => {
+  const youtube_url = music.type === 'playlist'
+   ? 'https://www.youtube.com/playlist?list=' + music.id
+   : 'https://www.youtube.com/watch?v=' + music.id;
+  const {error} = await db.from('dj_music_queue').insert({title, youtube_url});
+  if (error) throw error;
+  el('queueTitle').value = '';
+  await refreshDJQueue();
+ });
+}
 
 let roundBusy = false;
 let roundLoading = false;
