@@ -18,24 +18,30 @@ function durationInSeconds(value) {
 
 module.exports = async function handler(req, res) {
  if (req.method !== 'GET') return res.status(405).end();
- const id = req.query.id;
+ const {id, type = 'playlist'} = req.query;
+ if (!['playlist', 'video'].includes(type)) return res.status(400).end();
  if (typeof id !== 'string' || !/^[\w-]{2,100}$/.test(id)) return res.status(400).end();
  const key = process.env.YOUTUBE_API_KEY;
  if (!key) return res.status(503).json({error: 'YouTube metadata is not configured'});
  try {
   const tracks = [];
-  let pageToken;
-  do {
-   const page = await youtube('playlistItems', {
-    playlistId: id, part: 'snippet', maxResults: '50',
-    fields: 'nextPageToken,items(snippet(title,resourceId/videoId))',
-    ...(pageToken && {pageToken})
-   }, key);
-   for (const {snippet} of page.items) {
-    tracks.push({id: snippet.resourceId.videoId, title: snippet.title});
-   }
-   pageToken = page.nextPageToken;
-  } while (pageToken);
+  if (type === 'video') {
+   if (!/^[\w-]{11}$/.test(id)) return res.status(400).end();
+   tracks.push({id});
+  } else {
+   let pageToken;
+   do {
+     const page = await youtube('playlistItems', {
+      playlistId: id, part: 'snippet', maxResults: '50',
+      fields: 'nextPageToken,items(snippet(title,resourceId/videoId))',
+      ...(pageToken && {pageToken})
+     }, key);
+     for (const {snippet} of page.items) {
+      tracks.push({id: snippet.resourceId.videoId, title: snippet.title});
+     }
+     pageToken = page.nextPageToken;
+   } while (pageToken);
+  }
 
   const ids = [...new Set(tracks.map(track => track.id))];
   const durations = new Map();

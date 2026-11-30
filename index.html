@@ -429,6 +429,9 @@ dialog button{
 
 #djPanel input{margin:10px 0}
 
+#djQueue .queueItemHeading{display:flex;align-items:center;gap:8px}
+#djQueue .queueItemHeading input{width:5em;margin:0}
+
 #djPlaylistTracks{max-height: min(40vh, 24rem);overflow:auto;list-style:none;padding-inline-start:0}
 #djPlaylistTracks input{width:5em;margin-right:8px}
 
@@ -1017,6 +1020,18 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <button onclick="loadMusic({closePanel: false})">PUBBLICA PLAYLIST</button>
 
+<details open>
+ <summary>Coda dei link del DJ</summary>
+ <label for="queueLink">Link YouTube da aggiungere</label>
+ <input id="queueLink" type="url" placeholder="Link al video o alla playlist">
+ <label for="queueTitle">Nome in coda (facoltativo)</label>
+ <input id="queueTitle" maxlength="80" placeholder="Es. Eurodance anni ’90">
+ <button type="button" onclick="addDJQueueItem()">Aggiungi alla coda</button>
+ <p id="djQueueStatus" class="muted" role="status"></p>
+ <div id="djQueue"></div>
+ <small id="djQueueDuration" class="muted" role="status" hidden></small>
+</details>
+
 <button type="button" onclick="previewDJPlaylist()">Leggi playlist YouTube</button>
 <p id="djPlaylistDuration" class="muted" role="status" hidden></p>
 <ol id="djPlaylistTracks" hidden></ol>
@@ -1030,14 +1045,7 @@ La tua riproduzione determina la musica condivisa della pista.
  <p id="djAudioDuration" class="muted" role="status"></p>
 </details>
 
-<details>
- <summary>Coda riservata al DJ</summary>
- <label for="queueTitle">Nome in coda</label>
- <input id="queueTitle" maxlength="80" placeholder="Es. Eurodance anni ’90">
- <button type="button" onclick="addDJQueueItem()">Aggiungi il link alla coda</button>
- <p id="djQueueStatus" class="muted" role="status"></p>
- <div id="djQueue"></div>
-</details>
+
 
 <div class="djControls">
 
@@ -3922,26 +3930,55 @@ setInterval(() => {
 }, 15000);
 
 let queueBusy = false;
+let djQueueRequest = 0;
+const djQueueDurations = new Map();
 
-async function refreshDJQueue() {
- if (!admin) return;
- const currentVersion = version;
- const {data, error} = await db.from('dj_music_queue')
-  .select('id,title,youtube_url').order('id');
- if (currentVersion !== version || !admin) return;
+function getDJQueueItems(data) {
+ let positions = [];
+ try {
+  const saved = JSON.parse(localStorage.getItem('adriatika-dj-queue:' + user.id));
+  if (Array.isArray(saved)) positions = saved;
+ } catch {}
+ const items = new Map(data.map(item => [String(item.id), item]));
+ const ordered = [];
+ for (const id of positions) {
+  if (!items.has(id)) continue;
+  ordered.push(items.get(id));
+  items.delete(id);
+ }
+ return ordered.concat([...items.values()]);
+}
+
+function renderDJQueue(items, focusPosition) {
  const box = el('djQueue');
  box.replaceChildren();
- if (error) {
-  el('djQueueStatus').textContent = 'Coda temporaneamente non disponibile.';
-  return;
- }
- el('djQueueStatus').textContent = data.length ? '' : 'Nessun elemento in coda.';
- for (const item of data) {
+ for (const [position, item] of items.entries()) {
   const row = document.createElement('div');
   row.className = 'pack';
-  const title = document.createElement('p');
-  title.textContent = item.title;
-  row.append(title, pmButton('Pubblica in pista', () => withDJQueue(async () => {
+  const heading = document.createElement('div');
+  heading.className = 'queueItemHeading';
+  const number = document.createElement('input');
+  number.type = 'number';
+  number.min = 1;
+  number.max = items.length;
+  number.value = position + 1;
+  number.setAttribute('aria-label', 'Posizione in coda di ' + item.title);
+  number.onchange = () => {
+   const target = number.valueAsNumber - 1;
+   if (!Number.isInteger(target) || target < 0 || target >= items.length) {
+    number.value = position + 1;
+    return;
+   }
+   if (target === position) return;
+   items.splice(position, 1);
+   items.splice(target, 0, item);
+   try {
+    localStorage.setItem('adriatika-dj-queue:' + user.id, JSON.stringify(items.map(track => String(track.id))));
+   } catch {}
+   renderDJQueue(items, target);
+  };
+  heading.append(number, item.title);
+  row.append(heading, pmButton('Pubblica in pista', () => withDJQueue(async () => {
    el('youtubeLink').value = item.youtube_url;
    if (!await loadMusic({closePanel: false})) return;
    el('djQueueStatus').textContent = 'Pubblicato in pista.';
@@ -3952,6 +3989,67 @@ async function refreshDJQueue() {
   })));
   box.append(row);
  }
+ box.children[focusPosition]?.querySelector('input')?.focus();
+}
+
+async function readDJQueueDuration(item) {
+ const music = parseYoutubeLink(item.youtube_url);
+ if (!music) return {total: 0, complete: false};
+ const key = music.type + ':' + music.id;
+ if (djQueueDurations.has(key)) return djQueueDurations.get(key);
+ try {
+  const response = await fetch('/api/youtube-playlist?' + new URLSearchParams({id: music.id, type: music.type}));
+  if (!response.ok) throw new Error('YouTube non disponibile');
+  const {tracks} = await response.json();
+  const known = tracks.filter(track => Number.isFinite(track.duration) && track.duration > 0);
+  const duration = {
+   total: known.reduce((sum, track) => sum + track.duration, 0),
+   complete: tracks.length > 0 && known.length === tracks.length
+  };
+  djQueueDurations.set(key, duration);
+  return duration;
+ } catch {
+  return {total: 0, complete: false};
+ }
+}
+
+async function refreshDJQueue() {
+ if (!admin) return;
+ const currentVersion = version;
+ const request = ++djQueueRequest;
+ const isCurrent = () => currentVersion === version && request === djQueueRequest && admin;
+ const {data, error} = await db.from('dj_music_queue')
+  .select('id,title,youtube_url').order('id');
+ if (!isCurrent()) return;
+ const status = el('djQueueStatus');
+ const duration = el('djQueueDuration');
+ if (error) {
+  renderDJQueue([]);
+  duration.hidden = true;
+  status.textContent = 'Coda temporaneamente non disponibile.';
+  return;
+ }
+ status.textContent = data.length ? '' : 'Nessun link in coda.';
+ renderDJQueue(getDJQueueItems(data));
+ duration.hidden = !data.length;
+ if (!data.length) return;
+ duration.textContent = 'Calcolo della durata totale…';
+
+ let total = 0;
+ let complete = true;
+ for (let offset = 0; offset < data.length && isCurrent(); offset += 6) {
+  const durations = await Promise.all(data.slice(offset, offset + 6).map(readDJQueueDuration));
+  for (const result of durations) {
+   total += result.total;
+   complete &&= result.complete;
+  }
+ }
+ if (!isCurrent()) return;
+ duration.textContent = complete
+  ? 'Durata totale musica · ' + formatMusicDuration(total)
+  : total > 0
+   ? 'Durata parziale musica · ' + formatMusicDuration(total)
+   : 'Durata totale musica non disponibile.';
 }
 
 async function withDJQueue(action) {
@@ -3968,7 +4066,8 @@ async function withDJQueue(action) {
 }
 
 function addDJQueueItem() {
- const url = el('youtubeLink').value.trim();
+ const input = el('queueLink');
+ const url = input.value.trim() || el('youtubeLink').value.trim();
  const music = parseYoutubeLink(url);
  if (!admin || !music) {
   el('djQueueStatus').textContent = 'Inserisci un link YouTube valido.';
@@ -3981,8 +4080,9 @@ function addDJQueueItem() {
    : 'https://www.youtube.com/watch?v=' + music.id;
   const {error} = await db.from('dj_music_queue').insert({title, youtube_url});
   if (error) throw error;
+  input.value = '';
   el('queueTitle').value = '';
-  await refreshDJQueue();
+  void refreshDJQueue();
  });
 }
 
