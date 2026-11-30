@@ -755,6 +755,13 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
+<div class="panel" id="emailReminderWelcome" hidden>
+ <p><strong>Resta aggiornato sulle serate Adriatika</strong></p>
+ <p>Spunta «Avvisami prima delle serate» per ricevere un’email circa 10 minuti prima delle aperture programmate.</p>
+ <button type="button" class="secondary" id="showEmailReminderSettings">Apri promemoria</button>
+ <button type="button" class="secondary" id="dismissEmailReminderWelcome">Ho capito</button>
+</div>
+
 <details class="panel" id="email-promemoria">
  <summary>Promemoria via email</summary>
  <label><input id="emailReminders" type="checkbox" disabled> Avvisami prima delle serate</label>
@@ -3402,9 +3409,26 @@ const scheduleInputClock = new Intl.DateTimeFormat('en-CA', {
 let scheduleBusy = false;
 let scheduleRequest = 0;
 
+function dismissEmailReminderWelcome() {
+ el('emailReminderWelcome').hidden = true;
+ try {
+  localStorage.setItem('adriatika-email-reminder-welcome:' + user.id, 'seen');
+ } catch {}
+}
+
+el('dismissEmailReminderWelcome').onclick = dismissEmailReminderWelcome;
+el('showEmailReminderSettings').onclick = () => {
+ const settings = el('email-promemoria');
+ settings.open = true;
+ dismissEmailReminderWelcome();
+ el('emailReminders').focus();
+};
+
 async function refreshEmailReminders(v) {
  const checkbox = el('emailReminders');
  const status = el('emailRemindersStatus');
+ const welcome = el('emailReminderWelcome');
+ welcome.hidden = true;
  checkbox.disabled = true;
  checkbox.checked = false;
  status.textContent = '';
@@ -3417,6 +3441,13 @@ async function refreshEmailReminders(v) {
  }
  checkbox.checked = !!data;
  checkbox.disabled = false;
+ if (!data && location.hash !== '#email-promemoria') {
+  let seen = false;
+  try {
+   seen = localStorage.getItem('adriatika-email-reminder-welcome:' + user.id) === 'seen';
+  } catch {}
+  welcome.hidden = seen;
+ }
  if (location.hash === '#email-promemoria') {
   const settings = el('email-promemoria');
   settings.open = true;
@@ -3437,6 +3468,7 @@ el('emailReminders').onchange = async event => {
   : await preferences.delete().eq('user_id', uid);
  if (v !== version) return;
  checkbox.checked = error ? !enabled : enabled;
+ if (!error && enabled) dismissEmailReminderWelcome();
  checkbox.disabled = false;
  el('emailRemindersStatus').textContent = error
   ? 'Impossibile salvare la preferenza. Riprova.'
