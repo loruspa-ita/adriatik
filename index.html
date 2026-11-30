@@ -429,6 +429,8 @@ dialog button{
 
 #djPanel input{margin:10px 0}
 
+#djPlaylistTracks input{width:5em;margin-right:8px}
+
 #djAudioLinks{box-sizing:border-box;width:100%;margin:6px 0;padding:10px;border-radius:8px;font:inherit;resize:vertical}
 
 .shotIcon{display:inline-block;width:28px;vertical-align:middle}
@@ -1014,12 +1016,10 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <button onclick="loadMusic({closePanel: false})">PUBBLICA PLAYLIST</button>
 
-<label for="djPlaylistDirection">Senso di riproduzione</label>
-<select id="djPlaylistDirection" disabled onchange="changeDJPlaylistDirection()">
- <option value="forward">Dal primo all’ultimo</option>
- <option value="reverse">Dall’ultimo al primo</option>
-</select>
-<p id="djPlaylistDuration" class="muted" role="status" hidden></p>
+<button type="button" onclick="previewDJPlaylist()">Leggi playlist YouTube</button>
+<p id="djPlaylistDuration" class="muted" role="status"></p>
+<ol id="djPlaylistTracks" hidden></ol>
+<button type="button" id="djSavePlaylistOrder" hidden onclick="saveDJPlaylistOrder()">Applica ordine</button>
 
 <details>
  <summary>Durata dei file audio</summary>
@@ -1345,7 +1345,10 @@ let loadingMusic=false;
 let lastCorrection=0;
 let playerGeneration=0;
 let djPlaylist=null;
-let djPlaylistDirection='forward';
+let djPlaylistDraft=null;
+let djPlaylistRequest=0;
+const djPlaylistDetails=new Map();
+const djPlaylistOrders=new Map();
 const djVideoDurations=new Map();
 let lastPlayAttempt=0;
 let audioBlocked=false;
@@ -1436,14 +1439,15 @@ function parseYoutubeLink(value){
 function resetMusic(){
 
  djPlaylist=null;
- djPlaylistDirection='forward';
+ djPlaylistDraft=null;
+ djPlaylistRequest++;
 
  playerGeneration++;
 
  clearTimeout(playAttemptTimer);
 
  currentMusic=null;
- showDJPlaylistDuration();
+ renderDJPlaylist();
  pendingMusic=null;
  playerReady=false;
  sharedMusic=null;
@@ -1538,41 +1542,144 @@ function formatMusicDuration(seconds) {
   .map(part => String(part).padStart(2, '0')).join(':');
 }
 
-function showDJPlaylistDuration(player) {
- const direction = el('djPlaylistDirection');
- direction.disabled = !admin || !djPlaylist || djPlaylist.length < 2;
- direction.value = djPlaylistDirection;
- const status = el('djPlaylistDuration');
- const ids = djPlaylist || (currentMusic?.startsWith('video:') ? [currentMusic.slice(6)] : []);
- status.hidden = !admin || !ids.length;
- if (status.hidden) return;
+function getDJPlaylistOrder(id, ids) {
+ let saved = djPlaylistOrders.get(id);
+ if (!saved) {
+  try { saved = JSON.parse(localStorage.getItem('adriatika-dj-order:' + id)); } catch {}
+ }
+ const positions = saved?.order;
+ if (saved?.ids !== ids.join(',') || !Array.isArray(positions) || positions.length !== ids.length ||
+     new Set(positions).size !== ids.length ||
+     !positions.every(index => Number.isInteger(index) && index >= 0 && index < ids.length)) {
+  return ids.map((_, index) => index);
+ }
+ return positions.slice();
+}
+
+function updateDJPlaylistDuration(player) {
+ if (!admin || !djPlaylistDraft) return;
+ const {tracks} = djPlaylistDraft;
  const id = player?.getVideoData?.().video_id;
  const duration = player?.getDuration?.();
  if (id && Number.isFinite(duration) && duration > 0) djVideoDurations.set(id, duration);
- const known = ids.map(video => djVideoDurations.get(video)).filter(Boolean);
- status.textContent = known.length === ids.length
-  ? 'Durata totale YouTube · ' + formatMusicDuration(known.reduce((sum, value) => sum + value, 0))
-  : 'Durata YouTube rilevata · ' + formatMusicDuration(known.reduce((sum, value) => sum + value, 0)) +
-    ' (' + known.length + '/' + ids.length + ' brani). Si aggiorna durante la riproduzione.';
+ const known = tracks.map(track => track.duration ?? djVideoDurations.get(track.id)).filter(Boolean);
+ const total = formatMusicDuration(known.reduce((sum, value) => sum + value, 0));
+ const status = el('djPlaylistDuration');
+ status.textContent = tracks.length && known.length === tracks.length
+  ? 'Durata totale playlist · ' + total
+  : known.length
+   ? 'Durata parziale · ' + total + ' (' + known.length + '/' + tracks.length + ' brani)'
+   : 'Durata totale non disponibile.';
 }
 
-function changeDJPlaylistDirection() {
- if (!admin || loadingMusic || !djPlaylist || !playerReady || !youtubePlayer) return;
- const player = youtubePlayer;
- const direction = el('djPlaylistDirection').value;
- if (direction === djPlaylistDirection) return;
- const list = direction === 'reverse' ? [...djPlaylist].reverse() : [...djPlaylist];
- const currentIndex = player.getPlaylistIndex();
- const state = player.getPlayerState();
- const keepTrack = currentIndex >= 0 && currentIndex < list.length && [1, 2, 3].includes(state);
- const index = keepTrack ? list.length - 1 - currentIndex : 0;
- const startSeconds = keepTrack ? player.getCurrentTime() : 0;
- djPlaylistDirection = direction;
- if (state === 1 || state === 3) {
-  player.loadPlaylist(list, index, startSeconds);
- } else {
-  player.cuePlaylist(list, index, startSeconds);
+function renderDJPlaylist() {
+ const list = el('djPlaylistTracks');
+ const save = el('djSavePlaylistOrder');
+ list.replaceChildren();
+ list.hidden = save.hidden = !admin || !djPlaylistDraft?.tracks.length;
+ if (list.hidden) {
+  el('djPlaylistDuration').textContent = '';
+  return;
  }
+ const {tracks, order} = djPlaylistDraft;
+ for (const [position, index] of order.entries()) {
+  const track = tracks[index];
+  const row = document.createElement('li');
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = 1;
+  input.max = tracks.length;
+  input.value = position + 1;
+  input.setAttribute('aria-label', 'Posizione di ' + track.title);
+  input.onchange = () => {
+   const target = input.valueAsNumber - 1;
+   if (target === position) return;
+   if (!Number.isInteger(target) || target < 0 || target >= order.length) {
+    input.value = position + 1;
+    return;
+   }
+   order.splice(position, 1);
+   order.splice(target, 0, index);
+   renderDJPlaylist();
+   list.children[target]?.querySelector('input')?.focus();
+  };
+  row.append(input, track.title + (track.duration ? ' · ' + formatMusicDuration(track.duration) : ''));
+  list.append(row);
+ }
+ updateDJPlaylistDuration();
+}
+
+async function previewDJPlaylist() {
+ if (!admin) return;
+ const music = parseYoutubeLink(el('youtubeLink').value);
+ const request = ++djPlaylistRequest;
+ if (music?.type !== 'playlist') {
+  el('djPlaylistDuration').textContent = 'Incolla il link di una playlist YouTube.';
+  return;
+ }
+ el('djPlaylistDuration').textContent = 'Lettura della playlist…';
+ try {
+  const response = await fetch('/api/youtube-playlist?id=' + encodeURIComponent(music.id));
+  if (!response.ok) throw new Error(String(response.status));
+  const {tracks} = await response.json();
+  if (request !== djPlaylistRequest || !admin) return;
+  djPlaylistDetails.set(music.id, tracks);
+  djPlaylistDraft = {id: music.id, tracks, order: getDJPlaylistOrder(music.id, tracks.map(track => track.id))};
+  renderDJPlaylist();
+  if (!tracks.length) el('djPlaylistDuration').textContent = 'La playlist è vuota.';
+ } catch (error) {
+  if (request !== djPlaylistRequest || !admin) return;
+  el('djPlaylistDuration').textContent = error.message === '503'
+   ? 'Il totale anticipato richiede la configurazione di YouTube. Dopo la pubblicazione puoi già riordinare i brani.'
+   : 'Impossibile leggere la playlist. Verifica che il link sia accessibile.';
+ }
+}
+
+function applyDJPlaylistOrder(order, preserveTrack) {
+ const {ids, player} = djPlaylist;
+ const state = player.getPlayerState();
+ const current = djPlaylist.order[player.getPlaylistIndex()];
+ const currentPosition = preserveTrack && [1, 2, 3].includes(state) ? order.indexOf(current) : -1;
+ const index = Math.max(0, currentPosition);
+ const start = currentPosition < 0 ? 0 : player.getCurrentTime();
+ const list = order.map(position => ids[position]);
+ djPlaylist.order = order.slice();
+ if (preserveTrack && [1, 3].includes(state)) player.loadPlaylist(list, index, start);
+ else player.cuePlaylist(list, index, start);
+}
+
+function saveDJPlaylistOrder() {
+ if (!admin || !djPlaylistDraft) return;
+ const {id, order, tracks} = djPlaylistDraft;
+ const ids = tracks.map(track => track.id);
+ if (djPlaylist?.id === id && ids.join(',') !== djPlaylist.ids.join(',')) {
+  el('djStatus').textContent = 'YouTube ha cambiato l’elenco dei brani. Ricarica la playlist.';
+  return;
+ }
+ const saved = {ids: ids.join(','), order: order.slice()};
+ djPlaylistOrders.set(id, saved);
+ try { localStorage.setItem('adriatika-dj-order:' + id, JSON.stringify(saved)); } catch {}
+ if (djPlaylist?.id === id && djPlaylist.order.some((index, position) => order[position] !== index)) {
+  applyDJPlaylistOrder(order, true);
+ }
+ el('djStatus').textContent = 'Ordine salvato su questo dispositivo.';
+}
+
+function initializeDJPlaylist(music, player) {
+ if (music.type !== 'playlist' || djPlaylist) return;
+ const ids = player.getPlaylist?.();
+ if (!ids?.length) return;
+ const original = ids.map((_, index) => index);
+ djPlaylist = {id: music.id, ids: Array.from(ids), player, order: original};
+ const order = getDJPlaylistOrder(music.id, ids);
+ if (order.some((index, position) => index !== position)) applyDJPlaylistOrder(order, false);
+
+ const details = djPlaylistDetails.get(music.id);
+ const tracks = ids.map((id, index) => details?.find(track => track.id === id) || {
+  id, title: 'Brano ' + (index + 1)
+ });
+ djPlaylistDraft = {id: music.id, tracks, order: order.slice()};
+ renderDJPlaylist();
 }
 
 function readAudioLinkDuration(value) {
@@ -1632,8 +1739,6 @@ async function measureDJAudioLinks() {
 function createYoutubePlayer(music){
 
  djPlaylist=null;
- djPlaylistDirection='forward';
- showDJPlaylistDuration();
 
  const generation=++playerGeneration;
 
@@ -1717,11 +1822,8 @@ function createYoutubePlayer(music){
  const player=event.target;
 
  if(admin){
-  if(music.type==='playlist' && !djPlaylist){
-   const ids=player.getPlaylist?.();
-   if(ids?.length) djPlaylist=[...ids];
-  }
-  showDJPlaylistDuration(player);
+  initializeDJPlaylist(music, player);
+  updateDJPlaylistDuration(player);
  }
 
  if(event.data===1){
@@ -1943,6 +2045,8 @@ async function loadMusic({closePanel = true} = {}){
 
  const timestamp=new Date().toISOString();
 
+ if (music.type === 'playlist' && djPlaylistDraft?.id === music.id) saveDJPlaylistOrder();
+
  const update={
 
  youtube_url:value,
@@ -2067,12 +2171,11 @@ async function publishPlayback(){
 
  if(![0,1,2].includes(state))return;
 
- showDJPlaylistDuration(player);
+ updateDJPlaylistDuration(player);
  const position=Number(player.getCurrentTime())||0;
 
  const playerIndex=Math.max(0,player.getPlaylistIndex?.()||0);
- const index=djPlaylistDirection==='reverse' && djPlaylist
-  ? Math.max(0,djPlaylist.length-1-playerIndex) : playerIndex;
+ const index=djPlaylist?.order[playerIndex] ?? playerIndex;
 
  const playing=state===1;
 
