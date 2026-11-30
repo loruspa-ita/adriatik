@@ -755,6 +755,13 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
+<details class="panel" id="email-promemoria">
+ <summary>Promemoria via email</summary>
+ <label><input id="emailReminders" type="checkbox" disabled> Avvisami prima delle serate</label>
+ <p class="muted">Quando il servizio sarà attivo, riceverai un promemoria all’indirizzo usato per iscriverti, circa 10 minuti prima dell’apertura programmata. Puoi cambiare idea qui in qualsiasi momento.</p>
+ <p id="emailRemindersStatus" class="muted" role="status"></p>
+</details>
+
 <div class="panel" id="lastCallBanner" hidden>
  <strong>🥃 Ultimo giro! Chupito omaggio per tutti</strong>
  <p class="muted">La discoteca chiude tra <span id="lastCallBannerTime"></span>.</p>
@@ -2428,6 +2435,7 @@ async function enter(session,force=false){
  el('club').hidden=false;
 
  showPage('home');
+ refreshEmailReminders(v);
  handleCashReturn();
 
  const activeChannel=db.channel('adriatik-pista',{
@@ -3393,6 +3401,47 @@ const scheduleInputClock = new Intl.DateTimeFormat('en-CA', {
 });
 let scheduleBusy = false;
 let scheduleRequest = 0;
+
+async function refreshEmailReminders(v) {
+ const checkbox = el('emailReminders');
+ const status = el('emailRemindersStatus');
+ checkbox.disabled = true;
+ checkbox.checked = false;
+ status.textContent = '';
+ const {data, error} = await db.from('club_email_reminder_preferences')
+  .select('user_id').eq('user_id', user.id).maybeSingle();
+ if (v !== version) return;
+ if (error) {
+  status.textContent = 'Impossibile caricare la preferenza. Ricarica la pagina per riprovare.';
+  return;
+ }
+ checkbox.checked = !!data;
+ checkbox.disabled = false;
+ if (location.hash === '#email-promemoria') {
+  const settings = el('email-promemoria');
+  settings.open = true;
+  settings.scrollIntoView();
+ }
+}
+
+el('emailReminders').onchange = async event => {
+ if (!user) return;
+ const checkbox = event.currentTarget;
+ const enabled = checkbox.checked;
+ const v = version;
+ const uid = user.id;
+ const preferences = db.from('club_email_reminder_preferences');
+ checkbox.disabled = true;
+ const {error} = enabled
+  ? await preferences.insert({user_id: uid})
+  : await preferences.delete().eq('user_id', uid);
+ if (v !== version) return;
+ checkbox.checked = error ? !enabled : enabled;
+ checkbox.disabled = false;
+ el('emailRemindersStatus').textContent = error
+  ? 'Impossibile salvare la preferenza. Riprova.'
+  : enabled ? 'Preferenza salvata.' : 'Promemoria disattivati.';
+};
 
 function renderNextClubOpening(instant) {
  const label = el('nextClubOpening');
