@@ -20,6 +20,11 @@
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+#closedClub{max-width:520px;margin:24px auto;text-align:center;padding:24px}
+#closedClub h1{margin-top:0;font-size:clamp(1.7rem,5vw,2.4rem)}
+.club-closed:not(.show-closed-auth) #entry{display:none}
+.club-closed #club > :not(#emailReminderWelcome):not([id="email-promemoria"]){display:none}
+
 
 :root{
  --pink:#ff63c8;
@@ -691,6 +696,13 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 </header>
 
 <div class="version">VERSIONE 5.1 • DISCO BAR</div>
+
+<section id="closedClub" class="panel" aria-labelledby="closedClubTitle" hidden>
+<h1 id="closedClubTitle">Ora siamo chiusi</h1>
+<p id="closedClubOpening" role="status"></p>
+<button type="button" class="secondary" id="closedClubAccess">Accedi o registrati</button>
+<button type="button" class="secondary" id="closedClubLogout" hidden>Esci</button>
+</section>
 
 <section id="entry" class="auth">
 
@@ -2648,6 +2660,7 @@ async function enter(session,force=false){
  el('entryLogout').hidden=!user;
 
  el('authForm').hidden=!!user;
+ renderClosedClub();
  el('resetRequestForm').hidden=true;
  el('newPasswordForm').hidden=true;
 
@@ -2758,6 +2771,7 @@ async function enter(session,force=false){
  }
 
  admin=role.data===true;
+ renderClosedClub();
  const access=await db.rpc('get_moderation_status');
  if(v!==version)return;
  if(access.error){status(access.error.message);return;}
@@ -2779,6 +2793,7 @@ async function enter(session,force=false){
  el('entry').hidden=true;
 
  el('club').hidden=false;
+ renderClosedClub();
 
  showPage('home');
  refreshEmailReminders(v);
@@ -2990,6 +3005,11 @@ function receiveClub(data){
  if(sharedMusic?.is_open!==data.is_open){resetPrivate();refreshPrivate();}
  if(!data.is_open)resetChallenge();
  sharedMusic=data;
+ if (clubDoorOpen !== data.is_open) {
+  clubDoorOpen = data.is_open;
+  renderClosedClub();
+  void refreshClubDoor();
+ }
 
  previousRemotePlaying=!!data.is_playing;
 
@@ -3105,6 +3125,7 @@ el('resetRequestForm').onsubmit = async event => {
 
 function openPasswordRecovery() {
  requestingPasswordReset = false;
+ renderClosedClub();
  el('club').hidden = true;
  el('entry').hidden = false;
  el('djToggle').hidden = true;
@@ -3760,6 +3781,54 @@ async function openModeration(){if(!admin)return;el('djPanel').close();el('modPa
 async function refreshModeration(){if(!admin)return;const v=version;const [p,a,r]=await Promise.all([db.from('profiles').select('id,username').order('username'),db.from('moderation_actions').select('*').is('revoked_at',null).order('id',{ascending:false}).limit(100),db.from('user_reports').select('*').eq('status','pending').order('id',{ascending:false}).limit(100)]);if(v!==version)return;const error=p.error||a.error||r.error;if(error){el('modStatus').textContent=error.message;return;}const names=new Map(p.data.map(x=>[x.id,x.username]));const sel=el('modUser'),old=sel.value;sel.replaceChildren();for(const x of p.data){if(x.id===user.id)continue;const o=document.createElement('option');o.value=x.id;o.textContent=x.username;sel.append(o);}if(names.has(old))sel.value=old;const actions=el('modActions');actions.replaceChildren();for(const x of a.data){const row=document.createElement('div');row.className='person';const t=document.createElement('span');t.textContent=(names.get(x.user_id)||'Utente')+' · '+x.action_type+(x.expires_at?' · '+new Date(x.expires_at).toLocaleString():'');row.append(t,pmButton('Riabilita',()=>modRpc('revoke_moderation',{p_action_id:x.id})));actions.append(row);}const reports=el('modReports');reports.replaceChildren();for(const x of r.data){const row=document.createElement('div');const t=document.createElement('p');t.textContent=(names.get(x.reported_id)||'Utente')+' · '+(x.private_message_id?'Disco Bar':x.message_id?'Pista':'Profilo')+' — '+x.reason+(x.message_snapshot?' | '+x.message_snapshot:'');row.append(t,pmButton('Seleziona utente',()=>{sel.value=x.reported_id;}),pmButton('Risolta',()=>modRpc('resolve_report',{p_report:x.id,p_status:'resolved'})),pmButton('Archivia',()=>modRpc('resolve_report',{p_report:x.id,p_status:'dismissed'})));reports.append(row);}}
 async function modRpc(name,args){if(!admin)return;const r=await db.rpc(name,args);el('modStatus').textContent=r.error?r.error.message:'Operazione completata';if(!r.error)await refreshModeration();}
 function moderate(action,minutes=null){const uid=el('modUser').value;if(!uid||!confirm('Confermi '+action+'?'))return;modRpc('moderate_user',{p_user:uid,p_action:action,p_minutes:minutes,p_reason:el('modReason').value});}
+let clubDoorOpen = null;
+let clubDoorNextOpening = null;
+let clubDoorRequest = 0;
+let closedClubAuthRequested = false;
+
+function renderClosedClub() {
+ const closed = clubDoorOpen === false && !admin;
+ const showAuth = closedClubAuthRequested || recoveringPassword || (user && !activeUserId);
+ const root = document.documentElement;
+ const wasClosed = root.classList.contains('club-closed');
+ root.classList.toggle('club-closed', closed);
+ root.classList.toggle('show-closed-auth', !!showAuth);
+ el('closedClub').hidden = !closed;
+ el('closedClubAccess').hidden = !!(user || showAuth);
+ el('closedClubLogout').hidden = !user || !activeUserId;
+ const opening = Date.parse(clubDoorNextOpening);
+ const label = el('closedClubOpening');
+ const text = opening > Date.now()
+  ? 'Prossima apertura · ' + scheduleClock.format(opening) + ' (ora italiana)'
+  : 'La prossima apertura verrà annunciata qui.';
+ if (label.textContent !== text) label.textContent = text;
+ if (closed && !wasClosed) {
+  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog']) {
+   if (el(id).open) el(id).close();
+  }
+ }
+}
+
+async function refreshClubDoor() {
+ if (!db) return;
+ const request = ++clubDoorRequest;
+ const {data, error} = await db.rpc('get_public_club_status');
+ if (request !== clubDoorRequest || error || typeof data?.is_open !== 'boolean') return;
+ clubDoorOpen = data.is_open;
+ clubDoorNextOpening = data.next_opening;
+ renderClosedClub();
+}
+
+el('closedClubAccess').onclick = () => {
+ closedClubAuthRequested = true;
+ renderClosedClub();
+ el('email').focus();
+};
+el('closedClubLogout').onclick = () => {
+ closedClubAuthRequested = false;
+ logout();
+};
+
 /* AVVIO ADRIATIK */
 
 try{
@@ -3796,6 +3865,8 @@ try{
  if(recoveringPassword || savingPassword || (event==='INITIAL_SESSION' && requestingPasswordReset))return;
  enter(session).then(()=>{
   if(!session && event==='INITIAL_SESSION' && recoveryLinkError){
+   closedClubAuthRequested = true;
+   renderClosedClub();
    status('Il link è scaduto o non è valido. Puoi richiederne uno nuovo.');
   }
  }).catch(error=>status(error.message));
@@ -4344,6 +4415,14 @@ async function refreshRounds() {
 setInterval(() => {
  if (!document.hidden && !el('pistaChat').hidden) refreshRounds();
 }, 2500);
+
+void refreshClubDoor();
+setInterval(() => {
+ if (!document.hidden) void refreshClubDoor();
+}, 15000);
+document.addEventListener('visibilitychange', () => {
+ if (!document.hidden) void refreshClubDoor();
+});
 
 </script>
 
