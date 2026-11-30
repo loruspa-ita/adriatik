@@ -911,7 +911,13 @@ In attesa della musica del DJ
 
 <div id="pointsValue">0</div>
 
-<div class="muted">Punti conquistati: <strong id="lifetimePoints">0</strong></div><div id="myRank"></div><div class="muted">Guadagnali con SU LE MANI! e spendili al bar.</div><h3>🏆 Classifica generale</h3><div id="rankingList"></div>
+<div class="muted">Punti conquistati: <strong id="lifetimePoints">0</strong></div><div id="myRank"></div><div class="muted">Guadagnali con SU LE MANI! e con i drink virtuali. Spendili al bar.</div>
+<details>
+ <summary>🥃 Traguardi del Virtual Bar</summary>
+ <p class="muted">Ogni drink virtuale che acquisti per te o accetti vale Punti Pista. I traguardi ripartono a ogni serata.</p>
+ <ul id="drinkProgress" aria-label="I tuoi traguardi della serata"></ul>
+</details>
+<h3>🏆 Classifica generale</h3><div id="rankingList"></div>
 
 </div>
 
@@ -2886,7 +2892,7 @@ let ranking=new Map();
 function rankName(uid,name){const a=ranking.get(uid);return a?.rank_title?a.rank_icon+' '+a.rank_title+' · '+name:name;}
 function renderRanking(rows){ranking=new Map(rows.map(a=>[a.user_id,a]));const list=el('rankingList');list.replaceChildren();rows.forEach((a,i)=>{const row=document.createElement('div');row.className='person';row.textContent=(i+1)+'. '+rankName(a.user_id,a.username)+' — '+a.total_points+' pt';list.append(row);});for(const n of document.querySelectorAll('[data-rank-uid]')){n.textContent=(n.classList.contains('username')?'':'🟢 ')+rankName(n.dataset.rankUid,n.dataset.baseName)+(n.classList.contains('username')?': ':'');}}
 let products=[],liveSession=null,onlineIds=[],profiles=[],selectedGift=null,barBusy=false,barRequest=0;
-function resetBar(){ranking.clear();el("rankingList").replaceChildren();el("lifetimePoints").textContent="0";el("myRank").textContent="";products=[];liveSession=null;onlineIds=[];profiles=[];selectedGift=null;barRequest++;el('incoming').hidden=true;el('incoming').replaceChildren();el('giftHistory').replaceChildren();el('giftDialog').close();el('barStatus').textContent='';el('freeButton').disabled=true;renderBar('bar');renderBar('giftBar');}
+function resetBar(){el('drinkProgress').replaceChildren();ranking.clear();el("rankingList").replaceChildren();el("lifetimePoints").textContent="0";el("myRank").textContent="";products=[];liveSession=null;onlineIds=[];profiles=[];selectedGift=null;barRequest++;el('incoming').hidden=true;el('incoming').replaceChildren();el('giftHistory').replaceChildren();el('giftDialog').close();el('barStatus').textContent='';el('freeButton').disabled=true;renderBar('bar');renderBar('giftBar');}
 function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textContent=t;}
 function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
 function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
@@ -2895,6 +2901,7 @@ const results=await Promise.all([db.from('products').select('id,name,price,point
 if(v!==version||req!==barRequest)return;for(const r of results)if(r.error)throw r.error;
 const [pr,session,w,people,gifts,ranks]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
 updateLastCall(session);el('balance').textContent=admin?'∞':w.credits;el('walletBalance').textContent=admin?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
+refreshDrinkProgress(session?.id,uid,v,req);
 if(session?.closing_at){
  const claim=await db.from('last_call_claims').select('session_id').eq('session_id',session.id).eq('user_id',uid).maybeSingle();
  if(v!==version||req!==barRequest)return;
@@ -2906,6 +2913,30 @@ for(const g of gifts){const row=document.createElement('div');row.className='per
 if(g.receiver_id===uid&&g.status==='pending'){const box=document.createElement('div');const text=document.createElement('p');text.textContent='🎁 '+name(g.sender_id)+' ti offre '+product(g.product_id);box.append(text);for(const yes of [true,false]){const b=document.createElement('button');b.textContent=yes?'Accetta':'Rifiuta';b.onclick=()=>respondGift(g,yes);box.append(b);}incoming.append(box);}}
 incoming.hidden=!incoming.children.length;
 }catch(e){if(v===version&&req===barRequest)barMessage(e.message||'Errore Virtual Bar');}}
+const drinkMilestones = [
+ {name:'Chupito', points:1, goals:'5 → +5 pt · 10 → +10 pt'},
+ {name:'Birra', points:2, goals:'3 → +5 pt · 6 → +10 pt'},
+ {name:'Angelo Azzurro', points:3, goals:'3 → +5 pt · 5 → +10 pt'},
+ {name:'Pink Bunny', points:5, goals:'3 → +10 pt · 5 → +20 pt'}
+];
+
+async function refreshDrinkProgress(sessionId, uid, v, request) {
+ const {data,error} = sessionId
+  ? await db.from('club_drink_progress').select('product_id,quantity').eq('session_id',sessionId).eq('user_id',uid)
+  : {data:[]};
+ if(v!==version||request!==barRequest)return;
+ const quantities = new Map((data||[]).map(row=>[row.product_id,row.quantity]));
+ const entries = drinkMilestones.map(({name,points,goals})=>{
+  const item = document.createElement('li');
+  const product = products.find(p=>p.name===name);
+  const quantity = quantities.get(product?.id) ?? 0;
+  const progress = sessionId&&!error ? ' · '+quantity+' in questa serata' : '';
+  item.textContent = name+progress+' · +'+points+' pt a drink · Bonus '+goals;
+  return item;
+ });
+ el('drinkProgress').replaceChildren(...entries);
+}
+
 function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=admin||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
 function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=admin||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
