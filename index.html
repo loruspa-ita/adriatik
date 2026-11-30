@@ -1033,11 +1033,6 @@ let listenerTimer=null;
 let version=0;
 let chatRequest=0;
 let activeUserId=null;
- el("roundDialog").close();
- el("roundArea").hidden=true;
- el("roundList").replaceChildren();
- renderedRounds = "";
- el("roundStatus").textContent="";
 
 const shot=`<svg viewBox="0 0 50 50">
 <path d="M10 7L15 44H35L40 7Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="2"/>
@@ -2221,6 +2216,11 @@ async function enter(session,force=false){
  admin=false;
 
  activeUserId=null;
+ el("roundDialog").close();
+ el("roundArea").hidden=true;
+ el("roundList").replaceChildren();
+ renderedRounds = "";
+ el("roundStatus").textContent="";
 
  el('club').hidden=true;
 
