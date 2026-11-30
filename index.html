@@ -429,6 +429,12 @@ dialog button{
 
 #djPanel input{margin:10px 0}
 
+#djAudioLinks{box-sizing:border-box;width:100%;margin:6px 0;padding:10px;border-radius:8px;font:inherit;resize:vertical}
+
+.shotIcon{display:inline-block;width:28px;vertical-align:middle}
+.shotIconLarge{width:42px}
+.shotIcon svg{display:block;width:100%;height:auto}
+
 .djControls{
  display:flex;
  gap:6px;
@@ -787,7 +793,7 @@ Confermo di avere almeno 18 anni.
 </details>
 
 <div class="panel" id="lastCallBanner" hidden>
- <strong>🥃 Ultimo giro! Chupito omaggio per tutti</strong>
+ <strong><span class="shotIcon" data-chupito-icon></span> Ultimo giro! Chupito omaggio per tutti</strong>
  <p class="muted">La discoteca chiude tra <span id="lastCallBannerTime"></span>.</p>
  <button type="button" onclick="el('lastCallDialog').showModal()">Apri l’avviso di chiusura</button>
 </div>
@@ -857,7 +863,7 @@ In attesa della musica del DJ
 
 <div class="panel free" id="freePanel">
 
-<div style="font-size:30px">🎁</div>
+<span class="shotIcon shotIconLarge" data-chupito-icon></span>
 
 <div class="info">
 
@@ -1006,7 +1012,22 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <input id="youtubeLink" placeholder="Incolla il link di YouTube">
 
-<button onclick="loadMusic()">PUBBLICA PLAYLIST</button>
+<button onclick="loadMusic({closePanel: false})">PUBBLICA PLAYLIST</button>
+
+<label for="djPlaylistDirection">Senso di riproduzione</label>
+<select id="djPlaylistDirection" disabled onchange="changeDJPlaylistDirection()">
+ <option value="forward">Dal primo all’ultimo</option>
+ <option value="reverse">Dall’ultimo al primo</option>
+</select>
+<p id="djPlaylistDuration" class="muted" role="status" hidden></p>
+
+<details>
+ <summary>Durata dei file audio</summary>
+ <label for="djAudioLinks">Link diretti ai file audio, uno per riga</label>
+ <textarea id="djAudioLinks" rows="3" placeholder="https://…/brano.mp3"></textarea>
+ <button type="button" id="djAudioMeasure" onclick="measureDJAudioLinks()">Calcola durata totale</button>
+ <p id="djAudioDuration" class="muted" role="status"></p>
+</details>
 
 <details>
  <summary>Coda riservata al DJ</summary>
@@ -1141,11 +1162,15 @@ let version=0;
 let chatRequest=0;
 let activeUserId=null;
 
-const shot=`<svg viewBox="0 0 50 50">
-<path d="M10 7L15 44H35L40 7Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="2"/>
-<path d="M13 19L17 41H33L37 19Z" fill="#f3a332"/>
-<ellipse cx="25" cy="19" rx="12" ry="3" fill="#ffd47a"/>
+const shot=`<svg viewBox="0 0 50 50" role="img" aria-label="Due shottini, rum e pera">
+<path d="M2 12H24L21 42H6Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="1.5"/>
+<path d="M5 23H21L19 39H8Z" fill="#a34e20"/>
+<ellipse cx="13" cy="23" rx="8" ry="2" fill="#de843f"/>
+<path d="M26 8H48L44 39H30Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="1.5"/>
+<path d="M29 19H45L42 36H32Z" fill="#dccd69"/>
+<ellipse cx="37" cy="19" rx="8" ry="2" fill="#f3e898"/>
 </svg>`;
+document.querySelectorAll('[data-chupito-icon]').forEach(icon => { icon.innerHTML = shot; });
 
 const beer=`<svg viewBox="0 0 50 50">
 <path d="M8 4L15 46H35L42 4Z" fill="#ffffff20" stroke="#eee" stroke-width="1.5"/>
@@ -1319,6 +1344,9 @@ let publishAgain=false;
 let loadingMusic=false;
 let lastCorrection=0;
 let playerGeneration=0;
+let djPlaylist=null;
+let djPlaylistDirection='forward';
+const djVideoDurations=new Map();
 let lastPlayAttempt=0;
 let audioBlocked=false;
 let waitingForPlayback=false;
@@ -1407,11 +1435,15 @@ function parseYoutubeLink(value){
 
 function resetMusic(){
 
+ djPlaylist=null;
+ djPlaylistDirection='forward';
+
  playerGeneration++;
 
  clearTimeout(playAttemptTimer);
 
  currentMusic=null;
+ showDJPlaylistDuration();
  pendingMusic=null;
  playerReady=false;
  sharedMusic=null;
@@ -1500,7 +1532,108 @@ function applyMusic(value){
 
 }
 
+function formatMusicDuration(seconds) {
+ const total = Math.round(seconds);
+ return [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+  .map(part => String(part).padStart(2, '0')).join(':');
+}
+
+function showDJPlaylistDuration(player) {
+ const direction = el('djPlaylistDirection');
+ direction.disabled = !admin || !djPlaylist || djPlaylist.length < 2;
+ direction.value = djPlaylistDirection;
+ const status = el('djPlaylistDuration');
+ const ids = djPlaylist || (currentMusic?.startsWith('video:') ? [currentMusic.slice(6)] : []);
+ status.hidden = !admin || !ids.length;
+ if (status.hidden) return;
+ const id = player?.getVideoData?.().video_id;
+ const duration = player?.getDuration?.();
+ if (id && Number.isFinite(duration) && duration > 0) djVideoDurations.set(id, duration);
+ const known = ids.map(video => djVideoDurations.get(video)).filter(Boolean);
+ status.textContent = known.length === ids.length
+  ? 'Durata totale YouTube · ' + formatMusicDuration(known.reduce((sum, value) => sum + value, 0))
+  : 'Durata YouTube rilevata · ' + formatMusicDuration(known.reduce((sum, value) => sum + value, 0)) +
+    ' (' + known.length + '/' + ids.length + ' brani). Si aggiorna durante la riproduzione.';
+}
+
+function changeDJPlaylistDirection() {
+ if (!admin || loadingMusic || !djPlaylist || !playerReady || !youtubePlayer) return;
+ const player = youtubePlayer;
+ const direction = el('djPlaylistDirection').value;
+ if (direction === djPlaylistDirection) return;
+ const list = direction === 'reverse' ? [...djPlaylist].reverse() : [...djPlaylist];
+ const currentIndex = player.getPlaylistIndex();
+ const state = player.getPlayerState();
+ const keepTrack = currentIndex >= 0 && currentIndex < list.length && [1, 2, 3].includes(state);
+ const index = keepTrack ? list.length - 1 - currentIndex : 0;
+ const startSeconds = keepTrack ? player.getCurrentTime() : 0;
+ djPlaylistDirection = direction;
+ if (state === 1 || state === 3) {
+  player.loadPlaylist(list, index, startSeconds);
+ } else {
+  player.cuePlaylist(list, index, startSeconds);
+ }
+}
+
+function readAudioLinkDuration(value) {
+ return new Promise(resolve => {
+  let url;
+  try { url = new URL(value); } catch { resolve(null); return; }
+  if (!['https:', 'http:'].includes(url.protocol)) { resolve(null); return; }
+  const audio = new Audio();
+  const finish = duration => {
+   clearTimeout(timeout);
+   audio.onloadedmetadata = audio.onerror = null;
+   audio.removeAttribute('src');
+   audio.load();
+   resolve(duration);
+  };
+  const timeout = setTimeout(() => finish(null), 8000);
+  audio.preload = 'metadata';
+  audio.onloadedmetadata = () => finish(Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : null);
+  audio.onerror = () => finish(null);
+  audio.src = url.href;
+ });
+}
+
+async function measureDJAudioLinks() {
+ if (!admin) return;
+ const input = el('djAudioLinks');
+ const button = el('djAudioMeasure');
+ const status = el('djAudioDuration');
+ const links = input.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+ if (!links.length) {
+  status.textContent = 'Incolla almeno un link diretto a un file audio.';
+  return;
+ }
+ input.disabled = button.disabled = true;
+ status.textContent = 'Lettura delle durate…';
+ let count = 0;
+ let total = 0;
+ try {
+  for (let offset = 0; offset < links.length; offset += 6) {
+   const durations = await Promise.all(links.slice(offset, offset + 6).map(readAudioLinkDuration));
+   for (const duration of durations) {
+    if (duration === null) continue;
+    count++;
+    total += duration;
+   }
+  }
+  status.textContent = count === links.length
+   ? 'Durata totale · ' + formatMusicDuration(total)
+   : count
+    ? 'Durata parziale · ' + formatMusicDuration(total) + ' (' + count + '/' + links.length + ' file letti)'
+    : 'Durata non disponibile. Controlla che i link aprano direttamente i file audio.';
+ } finally {
+  input.disabled = button.disabled = false;
+ }
+}
+
 function createYoutubePlayer(music){
+
+ djPlaylist=null;
+ djPlaylistDirection='forward';
+ showDJPlaylistDuration();
 
  const generation=++playerGeneration;
 
@@ -1582,6 +1715,14 @@ function createYoutubePlayer(music){
  if(generation!==playerGeneration)return;
 
  const player=event.target;
+
+ if(admin){
+  if(music.type==='playlist' && !djPlaylist){
+   const ids=player.getPlaylist?.();
+   if(ids?.length) djPlaylist=[...ids];
+  }
+  showDJPlaylistDuration(player);
+ }
 
  if(event.data===1){
 
@@ -1926,9 +2067,12 @@ async function publishPlayback(){
 
  if(![0,1,2].includes(state))return;
 
+ showDJPlaylistDuration(player);
  const position=Number(player.getCurrentTime())||0;
 
- const index=Math.max(0,player.getPlaylistIndex?.()||0);
+ const playerIndex=Math.max(0,player.getPlaylistIndex?.()||0);
+ const index=djPlaylistDirection==='reverse' && djPlaylist
+  ? Math.max(0,djPlaylist.length-1-playerIndex) : playerIndex;
 
  const playing=state===1;
 
