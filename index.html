@@ -879,16 +879,15 @@ In attesa della musica del DJ
 </div>
 
 <div class="panel" style="margin:8px 0;border-color:#ffda8366">
-<h3>RICARICHE STRIPE • SANDBOX</h3>
-<p class="muted">Solo simulazioni: nessun denaro reale. I crediti di test non sono spendibili al bar.</p>
-<div class="wallet-total">◉ <span id="cashBalance">—</span><div class="muted">CREDITI DI TEST</div></div>
-<div class="pack"><strong>100</strong> crediti<button class="cashBuy" onclick="cashCheckout(100)">1,00 € • TEST</button></div>
-<div class="pack"><strong>500</strong> crediti<button class="cashBuy" onclick="cashCheckout(500)">5,00 € • TEST</button></div>
-<div class="pack"><strong>1000</strong> crediti<button class="cashBuy" onclick="cashCheckout(1000)">10,00 € • TEST</button></div>
-<div class="pack"><strong>2000</strong> crediti<button class="cashBuy" onclick="cashCheckout(2000)">20,00 € • TEST</button></div>
+<h3>RICARICA CREDITI</h3>
+<p class="muted">Paga su Stripe e usa i crediti per i drink virtuali di Adriatika.</p>
+<div class="pack"><strong>100</strong> crediti<button class="cashBuy" onclick="cashCheckout(100)">1,00 €</button></div>
+<div class="pack"><strong>500</strong> crediti<button class="cashBuy" onclick="cashCheckout(500)">5,00 €</button></div>
+<div class="pack"><strong>1000</strong> crediti<button class="cashBuy" onclick="cashCheckout(1000)">10,00 €</button></div>
+<div class="pack"><strong>2000</strong> crediti<button class="cashBuy" onclick="cashCheckout(2000)">20,00 €</button></div>
 <p id="cashStatus" class="muted" role="status"></p>
 <button class="secondary" onclick="refreshCash()">Aggiorna saldo e storico</button>
-<h3 style="margin-top:16px">STORICO RICARICHE TEST</h3><div id="cashHistory"></div></div>
+<h3 style="margin-top:16px">STORICO RICARICHE</h3><div id="cashHistory"></div></div>
 <div id="pointsBox">
 
 <div class="muted">I TUOI PUNTI PISTA</div>
@@ -1004,7 +1003,7 @@ Chiudi DJ Control
 </dialog>
 
 <dialog id="roundDialog"><h3>🍻 Offri un giro alla pista</h3><label for="roundProduct">Drink</label><select id="roundProduct" onchange="roundCost()"></select><label for="roundQuantity">Numero di drink</label><select id="roundQuantity" onchange="roundCost()"><option>2</option><option>3</option><option>4</option></select><p id="roundCost"></p><button id="roundOffer" onclick="offerRound()">Conferma giro</button><button class="secondary" onclick="el('roundDialog').close()">Annulla</button></dialog>
-<dialog id="djStatsPanel"><h3>📊 STATISTICHE DJ</h3><div id="djStatsSummary"></div><div id="djStatsUsers" style="max-height:45vh;overflow:auto"></div><button onclick="refreshDJStats()">Aggiorna</button><button onclick="el('djStatsPanel').close();openDJ()">Indietro</button></dialog><dialog id="cashAdminPanel"><h3>💶 DJ CASH CONTROL</h3><p class="muted">SANDBOX • Importi simulati, non incassi reali. Totali lordi, senza commissioni.</p><div id="cashAdminTotals" aria-live="polite"></div><h3>Ultime 50 ricariche</h3><div id="cashAdminHistory" style="max-height:40vh;overflow:auto"></div><p id="cashAdminStatus" class="muted"></p><button onclick="refreshCashAdmin()">Aggiorna</button><button class="secondary" onclick="el('cashAdminPanel').close();openDJ()">Indietro</button></dialog><dialog id="modPanel"><h3>🛡️ BUTTAFUORI</h3><select id="modUser"></select><input id="modReason" placeholder="Motivo (facoltativo)" maxlength="500"><div class="djControls"><button onclick="moderate('mute',5)">Muta 5 min</button><button onclick="moderate('mute',15)">Muta 15 min</button><button onclick="moderate('mute',60)">Muta 60 min</button><button onclick="moderate('kick')">🚪 Buttafuori</button><button onclick="moderate('ban')">⛔ Ban</button></div><p id="modStatus"></p><h3>Provvedimenti</h3><div id="modActions"></div><h3>Segnalazioni</h3><div id="modReports"></div><button onclick="refreshModeration()">Aggiorna</button><button class="secondary" onclick="el('modPanel').close();openDJ()">Indietro</button></dialog><dialog id="giftDialog"><h3 id="giftTitle"></h3><p id="giftCost"></p><select id="giftReceiver"></select><label id="paymentLabel">Paga con <select id="giftPayment" onchange="updateGiftCost()"><option value="credits">Crediti</option><option value="points">Punti Pista</option></select></label><button id="giftConfirm" onclick="sendSelected()">Conferma</button><button class="secondary" onclick="el('giftDialog').close()">Annulla</button></dialog><div id="effect" aria-hidden="true">
+<dialog id="djStatsPanel"><h3>📊 STATISTICHE DJ</h3><div id="djStatsSummary"></div><div id="djStatsUsers" style="max-height:45vh;overflow:auto"></div><button onclick="refreshDJStats()">Aggiorna</button><button onclick="el('djStatsPanel').close();openDJ()">Indietro</button></dialog><dialog id="cashAdminPanel"><h3>💶 DJ CASH CONTROL</h3><p class="muted">Pagamenti reali confermati. Totali lordi prima di commissioni, rimborsi e contestazioni.</p><div id="cashAdminTotals" aria-live="polite"></div><h3>Ultime 50 ricariche</h3><div id="cashAdminHistory" style="max-height:40vh;overflow:auto"></div><p id="cashAdminStatus" class="muted"></p><button onclick="refreshCashAdmin()">Aggiorna</button><button class="secondary" onclick="el('cashAdminPanel').close();openDJ()">Indietro</button></dialog><dialog id="modPanel"><h3>🛡️ BUTTAFUORI</h3><select id="modUser"></select><input id="modReason" placeholder="Motivo (facoltativo)" maxlength="500"><div class="djControls"><button onclick="moderate('mute',5)">Muta 5 min</button><button onclick="moderate('mute',15)">Muta 15 min</button><button onclick="moderate('mute',60)">Muta 60 min</button><button onclick="moderate('kick')">🚪 Buttafuori</button><button onclick="moderate('ban')">⛔ Ban</button></div><p id="modStatus"></p><h3>Provvedimenti</h3><div id="modActions"></div><h3>Segnalazioni</h3><div id="modReports"></div><button onclick="refreshModeration()">Aggiorna</button><button class="secondary" onclick="el('modPanel').close();openDJ()">Indietro</button></dialog><dialog id="giftDialog"><h3 id="giftTitle"></h3><p id="giftCost"></p><select id="giftReceiver"></select><label id="paymentLabel">Paga con <select id="giftPayment" onchange="updateGiftCost()"><option value="credits">Crediti</option><option value="points">Punti Pista</option></select></label><button id="giftConfirm" onclick="sendSelected()">Conferma</button><button class="secondary" onclick="el('giftDialog').close()">Annulla</button></dialog><div id="effect" aria-hidden="true">
 
 <div id="bunnyTitle">
 <span>🐰</span>
@@ -2211,7 +2210,7 @@ async function enter(session,force=false){
  if(v!==version)return;
 
  user=nextUser;
- el('cashBalance').textContent='—'; el('cashHistory').replaceChildren(); el('cashStatus').textContent='';
+ el('cashHistory').replaceChildren(); el('cashStatus').textContent='';
 
  admin=false;
 
@@ -2817,7 +2816,7 @@ if(g.receiver_id===uid&&g.status==='pending'){const box=document.createElement('
 incoming.hidden=!incoming.children.length;
 }catch(e){if(v===version&&req===barRequest)barMessage(e.message||'Errore Virtual Bar');}}
 function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=admin||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
-function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=admin||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
+function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=admin||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (!admin&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(admin?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
@@ -2943,34 +2942,33 @@ try{
 }
 
 
-/* ADRIATIK CASH: test only */
+/* Ricariche Stripe */
 let cashBusy=false;
 async function refreshCash(){
  if(!user||activeUserId!==user.id)return;
  const uid=user.id,v=version;
  try{
  const [w,h]=await Promise.all([
- db.from('test_wallets').select('credits').eq('user_id',uid).maybeSingle(),
- db.from('stripe_payments').select('credits,amount_cents,created_at').eq('user_id',uid).eq('livemode',false).order('created_at',{ascending:false}).limit(30)
+ db.from('wallets').select('credits').eq('user_id',uid).single(),
+ db.from('stripe_payments').select('credits,amount_cents,created_at').eq('user_id',uid).eq('livemode',true).order('created_at',{ascending:false}).limit(30)
  ]);
  if(v!==version||user?.id!==uid)return;
  if(w.error||h.error)throw new Error(w.error?.message||h.error?.message);
- el('cashBalance').textContent=w.data?.credits??0;
+ el('balance').textContent=el('walletBalance').textContent=admin?'∞':w.data.credits;
  const list=el('cashHistory');list.replaceChildren();
- for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € TEST • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
+ for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
  if(!list.children.length)list.textContent='Nessuna ricarica registrata.';
  }catch(e){if(v===version)el('cashStatus').textContent='Errore aggiornamento: '+e.message;}
 }
 async function cashCheckout(credits){
  if(cashBusy||!user||activeUserId!==user.id||![100,500,1000,2000].includes(credits))return;
- if(!confirm('Simulare una ricarica di '+credits+' crediti per '+(credits/100).toFixed(2)+' €? Nessun addebito reale.'))return;
  cashBusy=true;const v=version,uid=user.id;
  document.querySelectorAll('.cashBuy').forEach(b=>b.disabled=true);
- el('cashStatus').textContent='Apertura Stripe Sandbox…';
+ el('cashStatus').textContent='Apertura di Stripe…';
  try{
  const {data:{session}}=await db.auth.getSession();
  if(!session||session.user.id!==uid||v!==version)throw new Error('Accedi nuovamente.');
- const {data,error}=await db.functions.invoke('super-responder',{body:{credits},headers:{Authorization:'Bearer '+session.access_token}});
+ const {data,error}=await db.functions.invoke('stripe-live-checkout',{body:{credits},headers:{Authorization:'Bearer '+session.access_token}});
  if(error){let msg=error.message;try{const detail=await error.context.json();msg=detail.error||msg;}catch{}throw new Error(msg);}
  if(v!==version||user?.id!==uid)return;
  const url=new URL(data.url);if(url.origin!=='https://checkout.stripe.com')throw new Error('Indirizzo Stripe non valido');
@@ -2979,13 +2977,35 @@ async function cashCheckout(credits){
  finally{cashBusy=false;document.querySelectorAll('.cashBuy').forEach(b=>b.disabled=false);}
 }
 function handleCashReturn(){
- const url=new URL(location.href),result=url.searchParams.get('payment');
- if(!['success','cancelled'].includes(result))return;
- url.searchParams.delete('payment');history.replaceState(null,'',url.href);
+ const url = new URL(location.href);
+ const result = url.searchParams.get('payment');
+ if (result !== 'success' && result !== 'cancelled') return;
+ const sessionId = url.searchParams.get('session_id');
+ url.searchParams.delete('payment');
+ url.searchParams.delete('session_id');
+ history.replaceState(null, '', url.href);
  showPage('wallet');
- el('cashStatus').textContent=result==='success'?'Ritorno da Stripe: attendi la conferma del server. Controlla lo storico.':'Pagamento annullato.';
- const v=version;
- if(result==='success')for(const delay of [1000,3000,6000,12000,20000])setTimeout(()=>{if(v===version)refreshCash();},delay);
+ el('cashStatus').textContent = result === 'success'
+  ? 'In attesa della conferma di Stripe…' : 'Pagamento annullato.';
+ if (result === 'success' && /^cs_live_[a-zA-Z0-9]+$/.test(sessionId || '')) {
+  void waitForCashConfirmation(sessionId, version, user.id);
+ }
+}
+
+async function waitForCashConfirmation(sessionId, currentVersion, userId){
+ for (const delay of [1000,2000,3000,6000,8000]) {
+  await new Promise(resolve => setTimeout(resolve, delay));
+  if (version !== currentVersion) return;
+  const {data} = await db.from('stripe_payments').select('credits')
+   .eq('user_id',userId).eq('livemode',true).eq('stripe_session_id',sessionId).maybeSingle();
+  if (version !== currentVersion) return;
+  if (data) {
+   el('cashStatus').textContent = 'Ricarica confermata: +' + data.credits + ' crediti.';
+   await refreshCash();
+   return;
+  }
+ }
+ el('cashStatus').textContent = 'La conferma può richiedere altro tempo. Controlla lo storico prima di ripetere il pagamento.';
 }
 
 let cashAdminRequest=0;
@@ -2999,13 +3019,13 @@ async function refreshCashAdmin(){
  try{
  const rows=[];let last=0;
  for(;;){
- const {data,error}=await db.from('stripe_payments').select('id,user_id,amount_cents,credits,created_at').eq('livemode',false).gt('id',last).order('id').limit(500);
+ const {data,error}=await db.from('stripe_payments').select('id,user_id,amount_cents,credits,created_at').eq('livemode',true).gt('id',last).order('id').limit(500);
  if(!valid())return;if(error)throw error;if(!data?.length)break;rows.push(...data);last=data[data.length-1].id;
  }
  const euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n/100);
  const day=d=>new Date(d).toLocaleDateString('it-IT',{timeZone:'Europe/Rome'});
  const today=day(Date.now());
- for(const [label,value] of [['Totale lordo TEST',euro(rows.reduce((a,x)=>a+x.amount_cents,0))],['Oggi (ora italiana)',euro(rows.filter(x=>day(x.created_at)===today).reduce((a,x)=>a+x.amount_cents,0))],['Pagamenti completati',rows.length],['Crediti acquistati',rows.reduce((a,x)=>a+x.credits,0)]]){const e=document.createElement('p');e.className='pack';e.textContent=label+': '+value;totals.append(e);}
+ for(const [label,value] of [['Totale lordo',euro(rows.reduce((a,x)=>a+x.amount_cents,0))],['Oggi (ora italiana)',euro(rows.filter(x=>day(x.created_at)===today).reduce((a,x)=>a+x.amount_cents,0))],['Pagamenti completati',rows.length],['Crediti acquistati',rows.reduce((a,x)=>a+x.credits,0)]]){const e=document.createElement('p');e.className='pack';e.textContent=label+': '+value;totals.append(e);}
  const recent=rows.sort((a,b)=>b.id-a.id).slice(0,50);const names=new Map();
  if(recent.length){const {data,error}=await db.from('profiles').select('id,username').in('id',[...new Set(recent.map(x=>x.user_id))]);if(!valid())return;if(error)throw error;for(const p of data||[])names.set(p.id,p.username);}
  for(const x of recent){const e=document.createElement('div');e.className='pack';e.textContent=(names.get(x.user_id)||'Utente')+' • '+euro(x.amount_cents)+' • '+x.credits+' crediti • '+new Date(x.created_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'});list.append(e);}
