@@ -937,15 +937,15 @@ In attesa della musica del DJ
 
 <div class="panel" style="margin:8px 0;border-color:#ffda8366">
 <h3>RICARICHE STRIPE • SANDBOX</h3>
-<p class="muted">Solo simulazioni: nessun denaro reale. I crediti di test non sono spendibili al bar.</p>
-<div class="wallet-total">◉ <span id="cashBalance">—</span><div class="muted">CREDITI DI TEST</div></div>
-<div class="pack"><strong>100</strong> crediti<button class="cashBuy" onclick="cashCheckout(100)">1,00 € • TEST</button></div>
-<div class="pack"><strong>500</strong> crediti<button class="cashBuy" onclick="cashCheckout(500)">5,00 € • TEST</button></div>
-<div class="pack"><strong>1000</strong> crediti<button class="cashBuy" onclick="cashCheckout(1000)">10,00 € • TEST</button></div>
-<div class="pack"><strong>2000</strong> crediti<button class="cashBuy" onclick="cashCheckout(2000)">20,00 € • TEST</button></div>
+<p class="muted">Ricarica il saldo con un pagamento reale tramite Stripe. Usa i crediti per acquistare e offrire drink virtuali.</p>
+<div class="wallet-total">◉ <span id="cashBalance">—</span><div class="muted">CREDITI DISPONIBILI</div></div>
+<div class="pack"><strong>100</strong> crediti<button class="cashBuy" onclick="cashCheckout(100)">1,00 €</button></div>
+<div class="pack"><strong>500</strong> crediti<button class="cashBuy" onclick="cashCheckout(500)">5,00 €</button></div>
+<div class="pack"><strong>1000</strong> crediti<button class="cashBuy" onclick="cashCheckout(1000)">10,00 €</button></div>
+<div class="pack"><strong>2000</strong> crediti<button class="cashBuy" onclick="cashCheckout(2000)">20,00 €</button></div>
 <p id="cashStatus" class="muted" role="status"></p>
 <button class="secondary" onclick="refreshCash()">Aggiorna saldo e storico</button>
-<h3 style="margin-top:16px">STORICO RICARICHE TEST</h3><div id="cashHistory"></div></div>
+<h3 style="margin-top:16px">STORICO RICARICHE</h3><div id="cashHistory"></div></div>
 <div id="pointsBox">
 
 <div class="muted">I TUOI PUNTI PISTA</div>
@@ -3403,34 +3403,34 @@ try{
 }
 
 
-/* ADRIATIK CASH: test only */
+/* Ricariche Stripe */
 let cashBusy=false;
 async function refreshCash(){
  if(!user||activeUserId!==user.id)return;
  const uid=user.id,v=version;
  try{
  const [w,h]=await Promise.all([
- db.from('test_wallets').select('credits').eq('user_id',uid).maybeSingle(),
- db.from('stripe_payments').select('credits,amount_cents,created_at').eq('user_id',uid).eq('livemode',false).order('created_at',{ascending:false}).limit(30)
+ db.from('wallets').select('credits').eq('user_id',uid).maybeSingle(),
+ db.from('stripe_payments').select('credits,amount_cents,created_at').eq('user_id',uid).eq('livemode',true).order('created_at',{ascending:false}).limit(30)
  ]);
  if(v!==version||user?.id!==uid)return;
  if(w.error||h.error)throw new Error(w.error?.message||h.error?.message);
  el('cashBalance').textContent=w.data?.credits??0;
  const list=el('cashHistory');list.replaceChildren();
- for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € TEST • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
+ for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
  if(!list.children.length)list.textContent='Nessuna ricarica registrata.';
  }catch(e){if(v===version)el('cashStatus').textContent='Errore aggiornamento: '+e.message;}
 }
 async function cashCheckout(credits){
  if(cashBusy||!user||activeUserId!==user.id||![100,500,1000,2000].includes(credits))return;
- if(!confirm('Simulare una ricarica di '+credits+' crediti per '+(credits/100).toFixed(2)+' €? Nessun addebito reale.'))return;
+ if(!confirm('Vuoi ricaricare '+credits+' crediti per '+(credits/100).toFixed(2).replace('.',',')+' €? Il pagamento verrà addebitato se lo confermi su Stripe.'))return;
  cashBusy=true;const v=version,uid=user.id;
  document.querySelectorAll('.cashBuy').forEach(b=>b.disabled=true);
- el('cashStatus').textContent='Apertura Stripe Sandbox…';
+ el('cashStatus').textContent='Apertura del pagamento Stripe…';
  try{
  const {data:{session}}=await db.auth.getSession();
  if(!session||session.user.id!==uid||v!==version)throw new Error('Accedi nuovamente.');
- const {data,error}=await db.functions.invoke('super-responder',{body:{credits},headers:{Authorization:'Bearer '+session.access_token}});
+ const {data,error}=await db.functions.invoke('super-responder',{body:{credits,livemode:true},headers:{Authorization:'Bearer '+session.access_token}});
  if(error){let msg=error.message;try{const detail=await error.context.json();msg=detail.error||msg;}catch{}throw new Error(msg);}
  if(v!==version||user?.id!==uid)return;
  const url=new URL(data.url);if(url.origin!=='https://checkout.stripe.com')throw new Error('Indirizzo Stripe non valido');
@@ -3459,13 +3459,13 @@ async function refreshCashAdmin(){
  try{
  const rows=[];let last=0;
  for(;;){
- const {data,error}=await db.from('stripe_payments').select('id,user_id,amount_cents,credits,created_at').eq('livemode',false).gt('id',last).order('id').limit(500);
+ const {data,error}=await db.from('stripe_payments').select('id,user_id,amount_cents,credits,created_at').eq('livemode',true).gt('id',last).order('id').limit(500);
  if(!valid())return;if(error)throw error;if(!data?.length)break;rows.push(...data);last=data[data.length-1].id;
  }
  const euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n/100);
  const day=d=>new Date(d).toLocaleDateString('it-IT',{timeZone:'Europe/Rome'});
  const today=day(Date.now());
- for(const [label,value] of [['Totale lordo TEST',euro(rows.reduce((a,x)=>a+x.amount_cents,0))],['Oggi (ora italiana)',euro(rows.filter(x=>day(x.created_at)===today).reduce((a,x)=>a+x.amount_cents,0))],['Pagamenti completati',rows.length],['Crediti acquistati',rows.reduce((a,x)=>a+x.credits,0)]]){const e=document.createElement('p');e.className='pack';e.textContent=label+': '+value;totals.append(e);}
+ for(const [label,value] of [['Totale lordo',euro(rows.reduce((a,x)=>a+x.amount_cents,0))],['Oggi (ora italiana)',euro(rows.filter(x=>day(x.created_at)===today).reduce((a,x)=>a+x.amount_cents,0))],['Pagamenti completati',rows.length],['Crediti acquistati',rows.reduce((a,x)=>a+x.credits,0)]]){const e=document.createElement('p');e.className='pack';e.textContent=label+': '+value;totals.append(e);}
  const recent=rows.sort((a,b)=>b.id-a.id).slice(0,50);const names=new Map();
  if(recent.length){const {data,error}=await db.from('profiles').select('id,username').in('id',[...new Set(recent.map(x=>x.user_id))]);if(!valid())return;if(error)throw error;for(const p of data||[])names.set(p.id,p.username);}
  for(const x of recent){const e=document.createElement('div');e.className='pack';e.textContent=(names.get(x.user_id)||'Utente')+' • '+euro(x.amount_cents)+' • '+x.credits+' crediti • '+new Date(x.created_at).toLocaleString('it-IT',{timeZone:'Europe/Rome'});list.append(e);}
