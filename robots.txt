@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://adriatika.it/sitemap.xml
+Sitemap: https://www.adriatika.it/sitemap.xml
