@@ -609,6 +609,12 @@ header .official-logo{width:100%;aspect-ratio:1170 / 600;overflow:hidden}
 header .official-logo img{display:block;width:100%;height:auto}
 header .tagline{margin-top:0}
 </style>
+<style>
+button.person-name{background:none;border:0;box-shadow:none;color:inherit;padding:0;width:auto;margin:0;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.missed-call-phone{width:22px;height:33px;vertical-align:middle;margin-right:8px;flex:none}
+#missedCallToast{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:10001;width:min(calc(100% - 24px),380px);box-sizing:border-box;display:flex;align-items:center;padding:12px 16px;background:#231332;border:1px solid #db83f3;border-radius:14px;color:white;box-shadow:0 8px 30px #0009}
+#missedCallToast[hidden]{display:none}
+</style>
 </head>
 
 <body>
@@ -1010,6 +1016,25 @@ Chiudi DJ Control
 
 </dialog>
 
+<dialog id="personActions" aria-labelledby="personActionsName">
+ <h3 id="personActionsName"></h3>
+ <button type="button" id="personInvite">🍹 Vieni al bancone</button>
+ <button type="button" id="personRing"><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
+ <rect x="5" y="1" width="22" height="46" rx="8" fill="#21345d" stroke="#a4c4fa" stroke-width="2"/>
+ <path d="M9 12Q16 5 23 12v10H9z" fill="#ced7e5"/>
+ <rect x="10" y="11" width="12" height="8" rx="2" fill="#a9d07c"/>
+ <path d="M13 8h6m-6 17h6M11 30h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+</svg>Fai uno squillo</button>
+ <p id="personActionStatus" class="muted" role="status"></p>
+ <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
+</dialog>
+<div id="missedCallToast" role="status" hidden><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
+ <rect x="5" y="1" width="22" height="46" rx="8" fill="#21345d" stroke="#a4c4fa" stroke-width="2"/>
+ <path d="M9 12Q16 5 23 12v10H9z" fill="#ced7e5"/>
+ <rect x="10" y="11" width="12" height="8" rx="2" fill="#a9d07c"/>
+ <path d="M13 8h6m-6 17h6M11 30h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+</svg><span id="missedCallText"></span></div>
+
 <dialog id="lastCallDJDialog" aria-labelledby="lastCallDJTitle">
  <h3 id="lastCallDJTitle">Avvia la chiusura della discoteca?</h3>
  <p>La pista riceverà l’avviso e un giro di chupiti omaggio. La discoteca chiuderà dopo 10 minuti.</p>
@@ -1151,9 +1176,11 @@ function addMessage(name,text,id,uid){
  avatar.textContent=name.slice(0,1).toUpperCase();
 
  const content=document.createElement('div');
- const username=document.createElement('span');
+ const username=uid&&user&&uid!==user.id
+  ? pmButton('',()=>openPersonActions(uid,name))
+  : document.createElement('span');
 
- username.className='username';
+ username.className=username.tagName==='BUTTON'?'username person-name':'username';
  username.textContent=rankName(uid,name)+': '; username.dataset.rankUid=uid||''; username.dataset.baseName=name; 
 
  content.append(username,document.createTextNode(text));
@@ -2275,7 +2302,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
- resetBar(); resetPrivate(); updateLastCall(null); el('lastCallDJDialog').close();
+ resetMissedCalls(); resetBar(); resetPrivate(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
 
@@ -2404,9 +2431,11 @@ async function enter(session,force=false){
 
  row.className='person';
 
- const label=document.createElement('span'); label.dataset.rankUid=uid; label.dataset.baseName=String(entries[0]?.nickname||'Utente'); label.textContent='🟢 '+rankName(uid,label.dataset.baseName); row.append(label);
+ const label=uid===user.id?document.createElement('span'):pmButton('',()=>openPersonActions(uid,label.dataset.baseName));
+ if(label.tagName==='BUTTON')label.className='person-name';
+ label.dataset.rankUid=uid; label.dataset.baseName=String(entries[0]?.nickname||'Utente'); label.textContent='🟢 '+rankName(uid,label.dataset.baseName); row.append(label);
 
- if(uid!==user.id){const b=pmButton('🍹 Ti va un drink con me?',()=>pmAction('request_private',{p_receiver:uid}));row.append(b);row.append(pmButton('⚑',()=>reportPerson(uid)));} el('peopleList').append(row);
+ if(uid!==user.id)row.append(pmButton('⚑',()=>reportPerson(uid))); el('peopleList').append(row);
 
  }
 
@@ -2446,11 +2475,15 @@ async function enter(session,force=false){
  });
  for(const table of ['private_requests','private_messages']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshPrivate());
  activeChannel.on('postgres_changes',{event:'INSERT',schema:'public',table:'dj_challenges'},payload=>{if(v===version){if(challengeClockAt)showChallenge(payload.new);else recoverChallenge();}});
+ activeChannel.on('postgres_changes',{
+  event:'INSERT',schema:'public',table:'club_missed_calls',filter:'receiver_id=eq.'+user.id
+ },()=>receiveMissedCalls(v));
  activeChannel.subscribe(async state=>{
 
  if(state==='SUBSCRIBED'&&v===version){
 
  recoverChallenge();
+ receiveMissedCalls(v);
  await activeChannel.track({
 
  nickname:profile.username
@@ -2499,7 +2532,10 @@ async function enter(session,force=false){
  }
 
  checkAudio();
- if(v===version&&!document.hidden)refreshPrivate();
+ if(v===version&&!document.hidden){
+  refreshPrivate();
+  receiveMissedCalls(v);
+ }
 
  },6000);
 
@@ -2982,6 +3018,91 @@ async function openClub(){
 }
 async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Number(el('creditAmount').value);if(!id||!Number.isInteger(n)||n<1||n>10000){barMessage('Seleziona utente e importo valido.');return;}await barAction(async()=>{const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:n});if(error)throw error;barMessage('Crediti di prova assegnati.');});}
 
+
+/* MISSED CALLS */
+let personTarget = null;
+let ringRequest = 0;
+let ringLoading = false;
+let ringQueue = [];
+let ringTimer = 0;
+
+function openPersonActions(id, name) {
+ if (!user || id === user.id) return;
+ personTarget = id;
+ el('personActionsName').textContent = name;
+ el('personActionStatus').textContent = '';
+ el('personRing').disabled = false;
+ el('personActions').showModal();
+}
+
+function resetMissedCalls() {
+ personTarget = null;
+ ringRequest++;
+ ringLoading = false;
+ ringQueue = [];
+ clearTimeout(ringTimer);
+ ringTimer = 0;
+ el('missedCallToast').hidden = true;
+ el('personActions').close();
+}
+
+el('personInvite').onclick = () => {
+ if (!personTarget) return;
+ el('personActions').close();
+ pmAction('request_private', {p_receiver: personTarget});
+};
+
+el('personRing').onclick = async () => {
+ const recipient = personTarget;
+ if (!recipient || !user) return;
+ const button = el('personRing');
+ const request = ++ringRequest;
+ button.disabled = true;
+ el('personActionStatus').textContent = 'Sto facendo uno squillo…';
+ try {
+  const {error} = await db.rpc('send_club_missed_call', {p_receiver: recipient});
+  if (error) throw error;
+  if (request === ringRequest && recipient === personTarget) {
+   el('personActionStatus').textContent = 'Squillo inviato!';
+  }
+ } catch (error) {
+  if (request === ringRequest && recipient === personTarget) {
+   el('personActionStatus').textContent = error.message || 'Squillo non inviato';
+  }
+ } finally {
+  if (request === ringRequest && recipient === personTarget) button.disabled = false;
+ }
+};
+
+async function receiveMissedCalls(v = version) {
+ if (v !== version || ringLoading || !activeUserId || document.hidden) return;
+ ringLoading = true;
+ try {
+  const {data,error} = await db.rpc('receive_club_missed_calls');
+  if (v !== version || error) return;
+  ringQueue.push(...data.map(call => call.sender_name));
+  if (!ringTimer) showNextMissedCall();
+ } finally {
+  if (v === version) ringLoading = false;
+ }
+}
+
+function showNextMissedCall() {
+ const name = ringQueue.shift();
+ if (!name) {
+  el('missedCallToast').hidden = true;
+  ringTimer = 0;
+  return;
+ }
+ el('missedCallText').textContent = name + ' ti ha fatto uno squillo';
+ el('missedCallToast').hidden = false;
+ if (!navigator.vibrate?.([120, 80, 120])) pmSound();
+ ringTimer = setTimeout(showNextMissedCall, 4500);
+}
+
+document.addEventListener('visibilitychange', () => {
+ if (!document.hidden) receiveMissedCalls();
+});
 
 /* PRIVATE CHAT */
 let pmNotified=new Set(),pmMessageNotified=new Set(),pmPopupId=null,pmToastTimer=null,pmAudio=null;
