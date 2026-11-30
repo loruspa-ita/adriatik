@@ -1623,6 +1623,7 @@ function renderDJPlaylist() {
 }
 
 function onDJPlaylistLinkInput() {
+ void refreshDJMusicDuration();
  const music = parseYoutubeLink(el('youtubeLink').value);
  const id = music?.type === 'playlist' ? music.id : null;
  if (id === djPlaylistSelection) return;
@@ -1648,9 +1649,7 @@ async function previewDJPlaylist() {
  }
  el('djPlaylistDuration').textContent = 'Lettura della playlist…';
  try {
-  const response = await fetch('/api/youtube-playlist?id=' + encodeURIComponent(music.id));
-  if (!response.ok) throw new Error(String(response.status));
-  const {tracks} = await response.json();
+  const tracks = await fetchDJMusicTracks(music);
   if (request !== djPlaylistRequest || !admin) return;
   djPlaylistDetails.set(music.id, tracks);
   djPlaylistDraft = {id: music.id, tracks, order: getDJPlaylistOrder(music.id, tracks.map(track => track.id))};
@@ -2075,6 +2074,7 @@ async function loadMusic({closePanel = true} = {}){
  }
 
  el('djStatus').textContent='Pubblicazione playlist...';
+ void refreshDJMusicDuration();
 
  const timestamp=new Date().toISOString();
 
@@ -3931,7 +3931,9 @@ setInterval(() => {
 
 let queueBusy = false;
 let djQueueRequest = 0;
-const djQueueDurations = new Map();
+let djMusicDurationRequest = 0;
+let djQueueItems = [];
+const djMusicTracks = new Map();
 
 function getDJQueueItems(data) {
  let positions = [];
@@ -3992,24 +3994,74 @@ function renderDJQueue(items, focusPosition) {
  box.children[focusPosition]?.querySelector('input')?.focus();
 }
 
-async function readDJQueueDuration(item) {
- const music = parseYoutubeLink(item.youtube_url);
- if (!music) return {total: 0, complete: false};
+function fetchDJMusicTracks(music) {
  const key = music.type + ':' + music.id;
- if (djQueueDurations.has(key)) return djQueueDurations.get(key);
- try {
-  const response = await fetch('/api/youtube-playlist?' + new URLSearchParams({id: music.id, type: music.type}));
-  if (!response.ok) throw new Error('YouTube non disponibile');
-  const {tracks} = await response.json();
-  const known = tracks.filter(track => Number.isFinite(track.duration) && track.duration > 0);
-  const duration = {
-   total: known.reduce((sum, track) => sum + track.duration, 0),
-   complete: tracks.length > 0 && known.length === tracks.length
-  };
-  djQueueDurations.set(key, duration);
-  return duration;
- } catch {
-  return {total: 0, complete: false};
+ const cached = djMusicTracks.get(key);
+ if (cached?.expires > Date.now()) return cached.promise;
+
+ const controller = new AbortController();
+ const timeout = setTimeout(() => controller.abort(), 12000);
+ const entry = {
+  expires: Date.now() + 5 * 60000,
+  promise: fetch('/api/youtube-playlist?' + new URLSearchParams({id: music.id, type: music.type}), {
+   signal: controller.signal
+  }).then(async response => {
+   if (!response.ok) throw new Error(String(response.status));
+   const {tracks} = await response.json();
+   if (!Array.isArray(tracks)) throw new Error('YouTube non disponibile');
+   return tracks;
+  }).catch(error => {
+   if (djMusicTracks.get(key) === entry) djMusicTracks.delete(key);
+   throw error;
+  }).finally(() => clearTimeout(timeout))
+ };
+ djMusicTracks.set(key, entry);
+ return entry.promise;
+}
+
+async function refreshDJMusicDuration() {
+ if (!admin) return;
+ const request = ++djMusicDurationRequest;
+ const currentVersion = version;
+ const isCurrent = () => currentVersion === version && request === djMusicDurationRequest && admin;
+ const duration = el('djQueueDuration');
+ const primary = parseYoutubeLink(el('youtubeLink').value);
+ const sources = djQueueItems.map(item => parseYoutubeLink(item.youtube_url));
+ if (primary && !sources.some(music => music?.type === primary.type && music.id === primary.id)) {
+  sources.unshift(primary);
+ }
+
+ duration.hidden = !sources.length;
+ if (!sources.length) return;
+ duration.textContent = 'Calcolo della durata totale…';
+
+ let total = 0;
+ let remaining = sources.length;
+ let missing = false;
+ for (let offset = 0; offset < sources.length && isCurrent(); offset += 6) {
+  await Promise.all(sources.slice(offset, offset + 6).map(async music => {
+   let tracks = [];
+   try {
+    if (music) tracks = await fetchDJMusicTracks(music);
+   } catch {}
+   if (!isCurrent()) return;
+
+   const known = tracks.filter(track => Number.isFinite(track.duration) && track.duration > 0);
+   total += known.reduce((sum, track) => sum + track.duration, 0);
+   missing ||= !tracks.length || known.length < tracks.length;
+   remaining--;
+   if (remaining > 0) {
+    duration.textContent = total > 0
+     ? 'Durata rilevata · ' + formatMusicDuration(total) + ' · calcolo in corso'
+     : 'Calcolo della durata totale…';
+    return;
+   }
+   duration.textContent = !missing
+    ? 'Durata totale musica · ' + formatMusicDuration(total)
+    : total > 0
+     ? 'Durata parziale musica · ' + formatMusicDuration(total) + ' · alcuni video non disponibili'
+     : 'Durata totale musica non disponibile.';
+  }));
  }
 }
 
@@ -4017,39 +4069,14 @@ async function refreshDJQueue() {
  if (!admin) return;
  const currentVersion = version;
  const request = ++djQueueRequest;
- const isCurrent = () => currentVersion === version && request === djQueueRequest && admin;
  const {data, error} = await db.from('dj_music_queue')
   .select('id,title,youtube_url').order('id');
- if (!isCurrent()) return;
+ if (currentVersion !== version || request !== djQueueRequest || !admin) return;
  const status = el('djQueueStatus');
- const duration = el('djQueueDuration');
- if (error) {
-  renderDJQueue([]);
-  duration.hidden = true;
-  status.textContent = 'Coda temporaneamente non disponibile.';
-  return;
- }
- status.textContent = data.length ? '' : 'Nessun link in coda.';
- renderDJQueue(getDJQueueItems(data));
- duration.hidden = !data.length;
- if (!data.length) return;
- duration.textContent = 'Calcolo della durata totale…';
-
- let total = 0;
- let complete = true;
- for (let offset = 0; offset < data.length && isCurrent(); offset += 6) {
-  const durations = await Promise.all(data.slice(offset, offset + 6).map(readDJQueueDuration));
-  for (const result of durations) {
-   total += result.total;
-   complete &&= result.complete;
-  }
- }
- if (!isCurrent()) return;
- duration.textContent = complete
-  ? 'Durata totale musica · ' + formatMusicDuration(total)
-  : total > 0
-   ? 'Durata parziale musica · ' + formatMusicDuration(total)
-   : 'Durata totale musica non disponibile.';
+ djQueueItems = error ? [] : getDJQueueItems(data);
+ renderDJQueue(djQueueItems);
+ status.textContent = error ? 'Coda temporaneamente non disponibile.' : data.length ? '' : 'Nessun link in coda.';
+ void refreshDJMusicDuration();
 }
 
 async function withDJQueue(action) {
