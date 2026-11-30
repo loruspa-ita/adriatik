@@ -972,7 +972,21 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <hr style="border:0;border-top:1px solid #ffffff22">
 
-<h3>GESTIONE SERATA</h3><button onclick="setClub(true)">🟢 Apri discoteca</button><button onclick="setClub(false)">🔴 Chiudi discoteca</button><h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><h3>ANIMAZIONE DELLA PISTA</h3>
+<h3>GESTIONE SERATA</h3><button onclick="setClub(true)">🟢 Apri discoteca</button><button onclick="setClub(false)">🔴 Chiudi discoteca</button>
+<details>
+ <summary>Apertura e chiusura programmate</summary>
+ <p id="clubScheduleSummary" class="muted"></p>
+ <form id="clubScheduleForm">
+  <label for="clubScheduleOpen">Apertura (ora italiana)</label>
+  <input id="clubScheduleOpen" type="datetime-local" required>
+  <label for="clubScheduleClose">Chiusura (ora italiana)</label>
+  <input id="clubScheduleClose" type="datetime-local" required>
+  <button id="saveClubSchedule" type="submit" disabled>Salva programmazione</button>
+ </form>
+ <button id="cancelClubSchedule" type="button" class="secondary" hidden>Annulla programmazione</button>
+ <p id="clubScheduleStatus" class="muted" role="status"></p>
+</details>
+<h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><h3>ANIMAZIONE DELLA PISTA</h3>
 
 <button id="challengeStart" onclick="launchChallenge()">🙌 SU LE MANI!</button>
 
@@ -1637,6 +1651,7 @@ function openDJ(){
 
  el('djPanel').showModal();
  refreshDJQueue();
+ refreshClubSchedule({fill: true});
 
  }
 
@@ -3000,6 +3015,90 @@ async function refreshCashAdmin(){
 
 function openDJStats(){if(!admin)return;el('djPanel').close();el('djStatsPanel').showModal();refreshDJStats();}
 async function refreshDJStats(){if(!admin)return;const v=version;const box=el('djStatsSummary'),list=el('djStatsUsers');box.textContent='Caricamento…';list.replaceChildren();const {data,error}=await db.rpc('dj_user_stats');if(v!==version||!admin)return;if(error){box.textContent=error.message;return;}for(const [label,value] of [['Iscritti con profilo',data.registered],['Presenti ora',onlineIds.length],['Accessi oggi',data.today],['Accessi ultimi 7 giorni',data.week],['Acquirenti test',data.test_buyers]]){const p=document.createElement('p');p.textContent=label+': '+value;box.append(p);}box.firstChild.remove();for(const u of data.users){const p=document.createElement('p');p.textContent=u.username+' • Iscritto: '+new Date(u.registered).toLocaleDateString('it-IT')+' • Ultimo login: '+(u.last_login?new Date(u.last_login).toLocaleString('it-IT'):'—');list.append(p);}}
+
+const scheduleClock = new Intl.DateTimeFormat('it-IT', {
+ timeZone: 'Europe/Rome', dateStyle: 'short', timeStyle: 'short'
+});
+const scheduleInputClock = new Intl.DateTimeFormat('en-CA', {
+ timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit',
+ hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+let scheduleBusy = false;
+let scheduleRequest = 0;
+
+function scheduleInputValue(instant) {
+ const parts = Object.fromEntries(scheduleInputClock.formatToParts(new Date(instant))
+  .map(({type,value}) => [type,value]));
+ return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute;
+}
+
+async function refreshClubSchedule({fill = false} = {}) {
+ if (!admin) return;
+ const currentVersion = version;
+ const request = ++scheduleRequest;
+ const {data, error} = await db.from('club_schedule').select('opens_at,closes_at,status').maybeSingle();
+ if (currentVersion !== version || request !== scheduleRequest || !admin) return;
+
+ const form = el('clubScheduleForm');
+ const cancel = el('cancelClubSchedule');
+ const summary = el('clubScheduleSummary');
+ form.hidden = !!error || data?.status === 'active';
+ el('saveClubSchedule').disabled = !!error;
+ cancel.hidden = !['pending','active'].includes(data?.status);
+ if (error) {
+  summary.textContent = 'Programmazione temporaneamente non disponibile.';
+  return;
+ }
+ if (!data) {
+  summary.textContent = 'Nessuna serata programmata.';
+ } else {
+  const status = {
+   pending: 'Programmata', active: 'In corso', completed: 'Conclusa', missed: 'Saltata'
+  }[data.status];
+  summary.textContent = status + ' · ' + scheduleClock.format(new Date(data.opens_at)) +
+   ' → ' + scheduleClock.format(new Date(data.closes_at));
+ }
+ if (fill) {
+  el('clubScheduleOpen').value = data?.status === 'pending' ? scheduleInputValue(data.opens_at) : '';
+  el('clubScheduleClose').value = data?.status === 'pending' ? scheduleInputValue(data.closes_at) : '';
+ }
+}
+
+async function changeClubSchedule(rpc, params, message) {
+ if (!admin || scheduleBusy) return;
+ scheduleBusy = true;
+ const currentVersion = version;
+ const status = el('clubScheduleStatus');
+ status.textContent = 'Aggiornamento…';
+ try {
+  const {error} = await db.rpc(rpc, params);
+  if (currentVersion !== version || !admin) return;
+  if (error) throw error;
+  status.textContent = message;
+  await refreshClubSchedule({fill: true});
+ } catch (error) {
+  if (currentVersion === version) status.textContent = error.message || 'Operazione non riuscita.';
+ } finally {
+  scheduleBusy = false;
+ }
+}
+
+el('clubScheduleForm').onsubmit = event => {
+ event.preventDefault();
+ return changeClubSchedule('save_club_schedule', {
+  p_opens_local: el('clubScheduleOpen').value,
+  p_closes_local: el('clubScheduleClose').value
+ }, 'Serata programmata.');
+};
+
+el('cancelClubSchedule').onclick = () => {
+ if (!confirm('Annullare gli orari automatici? Se la pista è aperta, resta aperta.')) return;
+ return changeClubSchedule('cancel_club_schedule', {}, 'Programmazione annullata.');
+};
+
+setInterval(() => {
+ if (admin && el('djPanel').open && !document.hidden && !scheduleBusy) refreshClubSchedule();
+}, 15000);
 
 let queueBusy = false;
 
