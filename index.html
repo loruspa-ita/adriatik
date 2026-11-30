@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#160c28">
 <title>ADRIATIKA – Virtual Disco | La notte è ancora nostra</title>
+<meta property="og:type" content="website">
+<meta property="og:title" content="ADRIATIKA – Virtual Disco">
+<meta property="og:description" content="La notte è ancora nostra. Sta arrivando!">
+<meta property="og:url" content="https://adriatika.it/">
+<meta property="og:image" content="https://adriatika.it/Immagine%20ChatGPT%2030%20nov%202026%2C%2009_30_07.png">
+<meta name="twitter:card" content="summary_large_image">
+
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -594,7 +601,14 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
  .logo{font-size:clamp(38px,11vw,55px)}
  .tagline{margin-top:5px}
 }
-#challengePopup{position:fixed;inset:0;z-index:2147483647;background:#10051eeF;display:grid;place-items:center;padding:20px}#challengePopup[hidden]{display:none}#challengePopup section{width:min(100%,420px);text-align:center;background:#241039;border:2px solid #e879f9;border-radius:24px;padding:24px;box-shadow:0 0 35px #d946ef66}#challengePopup h2{font-size:clamp(28px,8vw,48px);color:#fff}#challengeClock{font-size:42px;color:#67e8f9;font-variant-numeric:tabular-nums}#challengeHit{width:100%;min-height:90px;font-size:26px;background:#a21caf;color:white;touch-action:manipulation}#challengeHit:disabled{opacity:.55}#challengeResult{min-height:24px;color:#f0abfc}</style>
+#challengePopup{position:fixed;inset:0;z-index:2147483647;background:#10051eeF;display:grid;place-items:center;padding:20px}#challengePopup[hidden]{display:none}#challengePopup section{width:min(100%,420px);text-align:center;background:#241039;border:2px solid #e879f9;border-radius:24px;padding:24px;box-shadow:0 0 35px #d946ef66}#challengePopup h2{font-size:clamp(28px,8vw,48px);color:#fff}#challengeClock{font-size:42px;color:#67e8f9;font-variant-numeric:tabular-nums}#challengeHit{width:100%;min-height:90px;font-size:26px;background:#a21caf;color:white;touch-action:manipulation}#challengeHit:disabled{opacity:.55}#challengeResult{min-height:24px;color:#f0abfc}
+header{height:auto;min-height:165px;background:#10091c}
+header .landscape{display:none}
+header .brand{padding:0 0 10px}
+header .official-logo{width:100%;aspect-ratio:1170 / 600;overflow:hidden}
+header .official-logo img{display:block;width:100%;height:auto}
+header .tagline{margin-top:0}
+</style>
 </head>
 
 <body>
@@ -639,8 +653,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 <button id="djToggle" onclick="openDJ()" hidden>🎧 DJ</button>
 
 <div class="brand">
-<div class="logo">Adriatika</div>
-<div class="subtitle">VIRTUAL DISCO CLUB</div>
+<div class="official-logo"><img src="/Immagine%20ChatGPT%2030%20nov%202026%2C%2009_30_07.png" alt="ADRIATIKA – Virtual Disco"></div>
 <div class="tagline">La notte è ancora nostra.</div>
 </div>
 
