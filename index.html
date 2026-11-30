@@ -855,9 +855,9 @@ In attesa della musica del DJ
 
 <div class="panel">
 
-<h3>MESSAGGI PRIVATI</h3>
+<h3>DISCO BAR</h3>
 
-<p id="pmStatus" class="muted" role="status"></p><div id="pmRequests"></div><div id="pmThreads"></div><div id="pmConversation" hidden><h3 id="pmTitle"></h3><div id="pmMessages" class="chat"></div><form id="pmForm" class="composer"><input id="pmInput" maxlength="1000" placeholder="Messaggio privato" required><button>➤</button></form></div><h3 style="margin-top:20px">UTENTI BLOCCATI</h3><div id="pmBlocked"></div>
+<p id="pmStatus" class="muted" role="status"></p><div id="pmRequests"></div><div id="pmThreads"></div><div id="pmConversation" hidden><h3 id="pmTitle"></h3><p class="muted">🔒 Qui siete solo voi due. I vostri messaggi non sono visibili agli altri utenti della pista. Parlate liberamente, sempre nel rispetto reciproco.</p><button type="button" onclick="pmPeer=null;showPage('home')">Torna in pista</button><button type="button" onclick="offerDiscoDrink()">Ti offro da bere</button><div id="discoDrinkChoices"></div><div id="pmMessages" class="chat"></div><form id="pmForm" class="composer"><input id="pmInput" maxlength="1000" placeholder="Messaggio privato" required><button>➤</button></form></div><h3 style="margin-top:20px">UTENTI BLOCCATI</h3><div id="pmBlocked"></div>
 
 </div>
 
@@ -917,7 +917,7 @@ In attesa della musica del DJ
 </button>
 
 <button data-page="private" onclick="showPage('private')">
-<span>✉ <small id="pmBadge" hidden style="color:#ff7373;font-size:12px"></small></span>Privati
+<span>✉ <small id="pmBadge" hidden style="color:#ff7373;font-size:12px"></small></span>Disco Bar
 </button>
 
 <button data-page="wallet" onclick="showPage('wallet')">
@@ -991,7 +991,7 @@ PINK BUNNY
 ✕ Interrompi effetto
 </button>
 
-<div id="pmPopup" hidden role="dialog" aria-modal="true" aria-labelledby="pmPopupTitle"><div id="pmPopupCard"><small>✦ ADRIATIKA • PRIVATE CHAT ✦</small><div style="font-size:44px">💌</div><h2 id="pmPopupTitle">Qualcuno vuole conoscerti!</h2><p id="pmPopupText"></p><button id="pmAccept">✓ Accetta</button><button id="pmReject">✕ Rifiuta</button><button id="pmBlock">Blocca utente</button><button id="pmLater">Decidi più tardi</button><small>🎵 La musica continua</small></div></div><button id="pmToast" hidden aria-live="polite"></button>
+<div id="pmPopup" hidden role="dialog" aria-modal="true" aria-labelledby="pmPopupTitle"><div id="pmPopupCard"><small>✦ ADRIATIKA • DISCO BAR ✦</small><div style="font-size:44px">💌</div><h2 id="pmPopupTitle">Ti va un drink con me?</h2><p id="pmPopupText"></p><button id="pmAccept">Andiamo al Disco Bar!</button><button id="pmReject">Rimango in pista</button><button id="pmBlock">Blocca utente</button><button id="pmLater">Decidi più tardi</button><small>🎵 La musica continua</small></div></div><button id="pmToast" hidden aria-live="polite"></button>
 <div id="challengePopup" hidden role="dialog" aria-modal="true" aria-label="SU LE MANI!"><section><p>ADRIATIKA • DJ CHALLENGE</p><h2>🙌 SU LE MANI!</h2><button id="challengeHit" disabled onclick="hitChallenge()">TOCCA QUI!</button><p id="challengeResult" aria-live="polite">+10 Punti Pista</p></section></div>
 <script>
 
@@ -2346,7 +2346,7 @@ async function enter(session,force=false){
 
  const label=document.createElement('span'); label.dataset.rankUid=uid; label.dataset.baseName=String(entries[0]?.nickname||'Utente'); label.textContent='🟢 '+rankName(uid,label.dataset.baseName); row.append(label);
 
- if(uid!==user.id){const b=pmButton('✉ Privato',()=>pmAction('request_private',{p_receiver:uid}));row.append(b);row.append(pmButton('⚑',()=>reportPerson(uid)));} el('peopleList').append(row);
+ if(uid!==user.id){const b=pmButton('🍹 Ti va un drink con me?',()=>pmAction('request_private',{p_receiver:uid}));row.append(b);row.append(pmButton('⚑',()=>reportPerson(uid)));} el('peopleList').append(row);
 
  }
 
@@ -2811,6 +2811,7 @@ async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Nu
 /* PRIVATE CHAT */
 let pmNotified=new Set(),pmMessageNotified=new Set(),pmPopupId=null,pmToastTimer=null,pmAudio=null;
 let pmPeer=null,pmSeq=0,pmBusy=false,pmSeen=new Set(),pmSession=null;
+function offerDiscoDrink(){const target=pmPeer;if(!target)return;const box=el('discoDrinkChoices');box.replaceChildren();for(const d of products){box.append(pmButton(d.name,()=>{if(pmPeer!==target)return;chooseGift(d,false,true);if(el('giftDialog').open){const sel=el('giftReceiver');if(!Array.from(sel.options).some(o=>o.value===target)){el('giftDialog').close();alert('Utente non disponibile');return;}sel.value=target;updateGiftCost();box.replaceChildren();}}));}}
 function pmButton(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
 function resetPrivate(){pmNotified.clear();pmMessageNotified.clear();pmPopupId=null;el("pmPopup").hidden=true;el("pmToast").hidden=true;clearTimeout(pmToastTimer);pmSeq++;pmPeer=null;pmSession=null;pmSeen.clear();for(const id of ['pmRequests','pmThreads','pmMessages','pmBlocked'])el(id).replaceChildren();el('pmConversation').hidden=true;el('pmBadge').hidden=true;el('pmInput').value='';el('pmStatus').textContent='';}
 function pmName(id){return profiles.find(p=>p.id===id)?.username||'Utente';}
@@ -2823,7 +2824,7 @@ const active=requests.filter(r=>sid!==null&&r.session_id===sid);const peer=r=>r.
 for(const id of ['pmRequests','pmThreads','pmBlocked'])el(id).replaceChildren();
 function row(id,label,buttons){const d=document.createElement('div');d.className='person';const t=document.createElement('span');t.textContent=label;d.append(t,...buttons);el(id).append(d);}
 const block=id=>{if(confirm('Bloccare questo utente e cancellare la conversazione?'))pmAction('block_user',{p_user:id});};
-for(const r of active){const id=peer(r);if(r.status==='pending'){row('pmRequests',pmName(id)+(r.receiver_id===uid?' ti invita':' · In attesa'),r.receiver_id===uid?[pmButton('Accetta',()=>pmAction('respond_private',{p_request:r.id,p_accept:true})),pmButton('Rifiuta',()=>pmAction('respond_private',{p_request:r.id,p_accept:false})),pmButton('Blocca',()=>block(id))]:[]);}if(r.status==='accepted'){row('pmThreads',pmName(id),[pmButton('Apri',()=>{pmPeer=id;el('pmInput').value='';refreshPrivate();}),pmButton('Blocca',()=>block(id))]);}}
+for(const r of active){const id=peer(r);if(r.status==='pending'){row('pmRequests',pmName(id)+(r.receiver_id===uid?' ti invita':' · In attesa'),r.receiver_id===uid?[pmButton('Andiamo al Disco Bar!',()=>pmAction('respond_private',{p_request:r.id,p_accept:true})),pmButton('Rimango in pista',()=>pmAction('respond_private',{p_request:r.id,p_accept:false})),pmButton('Blocca',()=>block(id))]:[]);}if(r.status==='accepted'){row('pmThreads',pmName(id),[pmButton('Entra al Disco Bar',()=>{pmPeer=id;el('pmInput').value='';refreshPrivate();}),pmButton('Blocca',()=>block(id))]);}}
 for(const b of blocked)row('pmBlocked',pmName(b.blocked_id),[pmButton('Sblocca',()=>pmAction('unblock_user',{p_user:b.blocked_id}))]);
 const accepted=active.filter(r=>r.status==='accepted').map(peer);if(!accepted.includes(pmPeer))pmPeer=null;
 const valid=messages.filter(m=>accepted.includes(m.sender_id===uid?m.receiver_id:m.sender_id));
@@ -2840,7 +2841,7 @@ document.addEventListener('pointerdown',()=>{try{if(!pmAudio){const A=window.Aud
 function pmNotify(active,valid,uid,viewing){
 const pending=active.filter(r=>r.status==='pending'&&r.receiver_id===uid);
 if(pmPopupId!==null&&!pending.some(r=>r.id===pmPopupId)){pmPopupId=null;el('pmPopup').hidden=true;}
-if(pmPopupId===null){const r=pending.find(r=>!pmNotified.has(r.id));if(r){pmNotified.add(r.id);pmPopupId=r.id;el('pmPopupText').textContent=pmName(r.sender_id)+' ti ha invitato a conversare in privato.';el('pmPopup').hidden=false;pmSound();const dismiss=()=>{pmPopupId=null;el('pmPopup').hidden=true;};el('pmLater').onclick=()=>{dismiss();refreshPrivate();};el('pmAccept').onclick=async()=>{if(pmBusy)return;dismiss();pmPeer=r.sender_id;await pmAction('respond_private',{p_request:r.id,p_accept:true});};el('pmReject').onclick=()=>{if(pmBusy)return;dismiss();pmAction('respond_private',{p_request:r.id,p_accept:false});};el('pmBlock').onclick=()=>{if(pmBusy||!confirm('Bloccare questo utente?'))return;dismiss();pmAction('block_user',{p_user:r.sender_id});};}}
+if(pmPopupId===null){const r=pending.find(r=>!pmNotified.has(r.id));if(r){pmNotified.add(r.id);pmPopupId=r.id;el('pmPopupText').textContent=pmName(r.sender_id)+' ti invita al Disco Bar!';el('pmPopup').hidden=false;pmSound();const dismiss=()=>{pmPopupId=null;el('pmPopup').hidden=true;};el('pmLater').onclick=()=>{dismiss();refreshPrivate();};el('pmAccept').onclick=async()=>{if(pmBusy)return;dismiss();pmPeer=r.sender_id;await pmAction('respond_private',{p_request:r.id,p_accept:true});};el('pmReject').onclick=()=>{if(pmBusy)return;dismiss();pmAction('respond_private',{p_request:r.id,p_accept:false});};el('pmBlock').onclick=()=>{if(pmBusy||!confirm('Bloccare questo utente?'))return;dismiss();pmAction('block_user',{p_user:r.sender_id});};}}
 const fresh=valid.filter(m=>m.receiver_id===uid&&!pmMessageNotified.has(m.id));for(const m of fresh)pmMessageNotified.add(m.id);const unseen=fresh.filter(m=>!(viewing&&pmPeer===m.sender_id)&&!pmSeen.has(m.id));if(unseen.length){const m=unseen[0];el('pmToast').textContent='✉ '+pmName(m.sender_id)+' ti ha scritto • Apri';el('pmToast').hidden=false;el('pmToast').onclick=()=>{el('pmToast').hidden=true;pmPeer=m.sender_id;showPage('private');};clearTimeout(pmToastTimer);pmToastTimer=setTimeout(()=>{el('pmToast').hidden=true;},6500);pmSound();}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPrivate();});
 
