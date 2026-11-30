@@ -1005,6 +1005,7 @@ La tua riproduzione determina la musica condivisa della pista.
 <hr style="border:0;border-top:1px solid #ffffff22">
 
 <h3>GESTIONE SERATA</h3><button onclick="openClub()">🟢 Apri discoteca</button><button onclick="showLastCallDJ()">🔴 Chiudi discoteca</button>
+<button type="button" class="secondary" id="closeClubNow" onclick="closeClubImmediately()">⏹ Chiusura immediata</button>
 <details>
  <summary>Apertura e chiusura programmate</summary>
  <p id="clubScheduleSummary" class="muted"></p>
@@ -3049,6 +3050,30 @@ async function startLastCall() {
  } finally {
   button.disabled = false;
   barBusy = false;
+ }
+}
+
+async function closeClubImmediately() {
+ if (!admin) return;
+ if (barBusy) {
+  barMessage('Operazione in corso. Riprova tra poco.');
+  return;
+ }
+ if (!confirm('Chiudere subito la discoteca? La serata terminerà subito, anche se l’ultimo giro è già iniziato.')) return;
+
+ const currentVersion = version;
+ const button = el('closeClubNow');
+ button.disabled = true;
+ try {
+  await barAction(async () => {
+   const {error} = await db.rpc('close_club_immediately');
+   if (currentVersion !== version) return;
+   if (error) throw error;
+   barMessage('Discoteca chiusa.');
+   await Promise.all([refreshClub(currentVersion), refreshClubSchedule({fill: true})]);
+  });
+ } finally {
+  button.disabled = false;
  }
 }
 
