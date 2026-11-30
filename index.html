@@ -2288,7 +2288,9 @@ async function enter(session,force=false){
 
  el('profileForm').hidden=false;
 
- status('Scegli il tuo nickname.');
+ status(user.id===welcomeSignupUserId
+   ? welcomeCreditsMessage+' Scegli il tuo nickname.'
+   : 'Scegli il tuo nickname.');
 
  return;
 
@@ -2634,6 +2636,9 @@ el('authForm').onsubmit=async e=>{
 
 };
 
+const welcomeCreditsMessage='🪩 Benvenuto su Adriatika! Hai appena ricevuto 100 crediti di benvenuto nel tuo portafoglio. Entra in pista e, se ti va, offri il tuo primo drink virtuale! 🍹';
+let welcomeSignupUserId=null;
+
 el('signup').onclick=async()=>{
 
  if(!db||!el('authForm').reportValidity())return;
@@ -2662,9 +2667,12 @@ el('signup').onclick=async()=>{
 
  status(error.message);
 
- }else if(data.session){
+ }else if(data.user&&data.user.identities?.length!==0){
 
- status('Account creato.');
+ welcomeSignupUserId=data.user.id;
+ status(data.session
+   ? welcomeCreditsMessage
+   : welcomeCreditsMessage+' Controlla la tua email per confermare la registrazione.');
 
  }else{
 
@@ -2714,6 +2722,7 @@ el('profileForm').onsubmit=async e=>{
 
  const {data}=await db.auth.getSession();
 
+ welcomeSignupUserId=null;
  enter(data.session,true);
 
 };
