@@ -735,6 +735,12 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
+<div class="panel" id="lastCallBanner" hidden>
+ <strong>🥃 Ultimo giro! Chupito omaggio per tutti</strong>
+ <p class="muted">La discoteca chiude tra <span id="lastCallBannerTime"></span>.</p>
+ <button type="button" onclick="el('lastCallDialog').showModal()">Apri l’avviso di chiusura</button>
+</div>
+
 <div id="liveLayout"><div id="liveMusic">
 <div class="panel player">
 
@@ -972,15 +978,16 @@ La tua riproduzione determina la musica condivisa della pista.
 
 <hr style="border:0;border-top:1px solid #ffffff22">
 
-<h3>GESTIONE SERATA</h3><button onclick="setClub(true)">🟢 Apri discoteca</button><button onclick="setClub(false)">🔴 Chiudi discoteca</button>
+<h3>GESTIONE SERATA</h3><button onclick="openClub()">🟢 Apri discoteca</button><button onclick="showLastCallDJ()">🔴 Chiudi discoteca</button>
 <details>
  <summary>Apertura e chiusura programmate</summary>
  <p id="clubScheduleSummary" class="muted"></p>
  <form id="clubScheduleForm">
   <label for="clubScheduleOpen">Apertura (ora italiana)</label>
   <input id="clubScheduleOpen" type="datetime-local" required>
-  <label for="clubScheduleClose">Chiusura (ora italiana)</label>
+  <label for="clubScheduleClose">Avviso di chiusura (ora italiana)</label>
   <input id="clubScheduleClose" type="datetime-local" required>
+  <p class="muted">La discoteca chiude 10 minuti dopo l’avviso.</p>
   <button id="saveClubSchedule" type="submit" disabled>Salva programmazione</button>
  </form>
  <button id="cancelClubSchedule" type="button" class="secondary" hidden>Annulla programmazione</button>
@@ -1001,6 +1008,22 @@ La tua riproduzione determina la musica condivisa della pista.
 Chiudi DJ Control
 </button>
 
+</dialog>
+
+<dialog id="lastCallDJDialog" aria-labelledby="lastCallDJTitle">
+ <h3 id="lastCallDJTitle">Avvia la chiusura della discoteca?</h3>
+ <p>La pista riceverà l’avviso e un giro di chupiti omaggio. La discoteca chiuderà dopo 10 minuti.</p>
+ <p id="lastCallDJMessage" class="muted" role="status"></p>
+ <button id="lastCallStart" type="button" onclick="startLastCall()">Avvia ultimo giro</button>
+ <button class="secondary" type="button" onclick="el('lastCallDJDialog').close()">Annulla</button>
+</dialog>
+
+<dialog id="lastCallDialog" aria-labelledby="lastCallTitle">
+ <h3 id="lastCallTitle">🥃 Ultimo giro prima della chiusura</h3>
+ <p>La discoteca chiude tra <strong id="lastCallTime"></strong>. Il DJ offre un chupito omaggio a tutti!</p>
+ <button id="lastCallClaim" type="button" onclick="claimLastCall()">Ritira il tuo chupito</button>
+ <p id="lastCallMessage" class="muted" role="status"></p>
+ <button class="secondary" type="button" onclick="el('lastCallDialog').close()">Torna in pista</button>
 </dialog>
 
 <dialog id="roundDialog"><h3>🍻 Offri un giro alla pista</h3><label for="roundProduct">Drink</label><select id="roundProduct" onchange="roundCost()"></select><label for="roundQuantity">Numero di drink</label><select id="roundQuantity" onchange="roundCost()"><option>2</option><option>3</option><option>4</option></select><p id="roundCost"></p><button id="roundOffer" onclick="offerRound()">Conferma giro</button><button class="secondary" onclick="el('roundDialog').close()">Annulla</button></dialog>
@@ -2252,7 +2275,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
- resetBar(); resetPrivate();
+ resetBar(); resetPrivate(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
 
@@ -2416,7 +2439,11 @@ async function enter(session,force=false){
 
  });
 
- for(const table of ['gifts','wallets','free_chupitos','club_sessions']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshBar(v));
+ for(const table of ['gifts','wallets','free_chupitos']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshBar(v));
+ activeChannel.on('postgres_changes',{event:'*',schema:'public',table:'club_sessions'},()=>{
+  refreshBar(v);
+  refreshClub(v);
+ });
  for(const table of ['private_requests','private_messages']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshPrivate());
  activeChannel.on('postgres_changes',{event:'INSERT',schema:'public',table:'dj_challenges'},payload=>{if(v===version){if(challengeClockAt)showChallenge(payload.new);else recoverChallenge();}});
  activeChannel.subscribe(async state=>{
@@ -2598,9 +2625,10 @@ async function refreshClub(v){
 
 document.addEventListener('visibilitychange',()=>{
 
- if(!document.hidden&&user&&!admin){
+ if(!document.hidden&&user){
 
- refreshClub(version);
+ refreshBar(version);
+ if(!admin)refreshClub(version);
 
  }
 
@@ -2816,9 +2844,15 @@ function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textConte
 function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
 function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
 async function refreshBar(v=version){if(!user||!activeUserId||v!==version)return;const req=++barRequest,uid=user.id;try{
-const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking')]);
+const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking')]);
 if(v!==version||req!==barRequest)return;for(const r of results)if(r.error)throw r.error;
-const [pr,session,w,people,gifts,ranks]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=liveSession?'● APERTO':'● CHIUSO';el('balance').textContent=admin?'∞':w.credits;el('walletBalance').textContent=admin?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
+const [pr,session,w,people,gifts,ranks]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
+updateLastCall(session);el('balance').textContent=admin?'∞':w.credits;el('walletBalance').textContent=admin?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
+if(session?.closing_at){
+ const claim=await db.from('last_call_claims').select('session_id').eq('session_id',session.id).eq('user_id',uid).maybeSingle();
+ if(v!==version||req!==barRequest)return;
+ if(!claim.error&&claim.data) setLastCallClaimed();
+}
 const free=liveSession?await db.from('free_chupitos').select('status').eq('session_id',liveSession).eq('user_id',uid).maybeSingle():{data:null};if(v!==version||req!==barRequest)return;if(free.error)throw free.error;const fs=free.data?.status||'available';el('freeButton').disabled=!liveSession||fs!=='available';el('freeStatus').textContent=!liveSession?'Serata chiusa':fs==='available'?'Disponibile per questa serata':fs==='pending'?'In attesa di risposta':'Già utilizzato';renderBar('bar');renderBar('giftBar');
 const incoming=el('incoming'),history=el('giftHistory');incoming.replaceChildren();history.replaceChildren();const name=id=>profiles.find(p=>p.id===id)?.username||'Utente';const product=id=>products.find(p=>p.id===id)?.name||'Drink';
 for(const g of gifts){const row=document.createElement('div');row.className='person';const t=document.createElement('span');t.textContent=product(g.product_id)+(g.points_spent?' · '+g.points_spent+' pt':'')+' · '+(g.receiver_id===uid?'Ricevuto da '+name(g.sender_id):'Inviato a '+name(g.receiver_id))+' · '+({pending:'In attesa',accepted:'Accettato',rejected:'Rifiutato / annullato'}[g.status]);row.append(t);history.append(row);
@@ -2830,22 +2864,119 @@ function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textC
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (!admin&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(admin?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
-async function setClub(open){
+let lastCallSession = null;
+let lastCallDeadline = 0;
+let lastCallClaimed = false;
+
+function updateLastCall(session) {
+ const deadline = Date.parse(session?.closing_at);
+ if (!deadline || deadline <= Date.now()) {
+  lastCallSession = null;
+  lastCallDeadline = 0;
+  lastCallClaimed = false;
+  el('lastCallBanner').hidden = true;
+  el('lastCallDialog').close();
+  return;
+ }
+ const firstNotice = session.id !== lastCallSession;
+ lastCallSession = session.id;
+ lastCallDeadline = deadline;
+ el('lastCallBanner').hidden = false;
+ if (firstNotice) {
+  lastCallClaimed = false;
+  el('lastCallMessage').textContent = '';
+  el('lastCallClaim').disabled = false;
+  el('lastCallDialog').showModal();
+ }
+ renderLastCallCountdown();
+}
+
+function renderLastCallCountdown() {
+ if (!lastCallDeadline) return;
+ const seconds = Math.max(0, Math.ceil((lastCallDeadline - Date.now()) / 1000));
+ if (!seconds) {
+  updateLastCall(null);
+  return;
+ }
+ const countdown = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+ el('lastCallTime').textContent = countdown;
+ el('lastCallBannerTime').textContent = countdown;
+}
+
+setInterval(renderLastCallCountdown, 1000);
+
+function setLastCallClaimed() {
+ lastCallClaimed = true;
+ el('lastCallClaim').disabled = true;
+ el('lastCallMessage').textContent = 'Chupito ritirato! Lo trovi nello storico dei drink.';
+}
+
+async function claimLastCall() {
+ if (!user || !lastCallSession || el('lastCallClaim').disabled) return;
+ const session = lastCallSession;
+ const currentVersion = version;
+ el('lastCallClaim').disabled = true;
+ const {error} = await db.rpc('claim_last_call_chupito', {p_session: session});
+ if (currentVersion !== version || session !== lastCallSession) return;
+ if (error) {
+  if (lastCallClaimed) return;
+  el('lastCallMessage').textContent = error.message;
+  el('lastCallClaim').disabled = false;
+  return;
+ }
+ setLastCallClaimed();
+ refreshBar(version);
+}
+
+function showLastCallDJ() {
+ if (!admin) return;
+ if (lastCallSession) {
+  el('lastCallDialog').showModal();
+  return;
+ }
+ el('lastCallDJMessage').textContent = '';
+ el('lastCallDJDialog').showModal();
+}
+
+async function startLastCall() {
+ if (!admin || barBusy) return;
+ barBusy = true;
+ const currentVersion = version;
+ const button = el('lastCallStart');
+ button.disabled = true;
+ try {
+  const {data, error} = await db.rpc('start_last_call');
+  if (currentVersion !== version) return;
+  if (error) throw error;
+  if (!data) {
+   el('lastCallDJMessage').textContent = 'La discoteca è già chiusa.';
+   return;
+  }
+  el('lastCallDJDialog').close();
+  el('djPanel').close();
+  await refreshBar(currentVersion);
+ } catch (error) {
+  if (currentVersion === version) el('lastCallDJMessage').textContent = error.message;
+ } finally {
+  button.disabled = false;
+  barBusy = false;
+ }
+}
+
+async function openClub(){
  if(!admin)return;
  if(barBusy){alert('Operazione in corso, riprova tra poco.');return;}
- if(!open&&!confirm('Chiudere la serata e annullare i regali in sospeso?'))return;
  barBusy=true; const v=version;
  try{
- const {error}=await db.rpc(open?'open_club':'close_club');
+ const {error}=await db.rpc('open_club');
  if(error)throw error;
  const result=await db.from('club_settings').select('is_open').eq('id',1).single();
  if(result.error)throw result.error;
- if(result.data.is_open!==open)throw new Error('Lo stato nel database non corrisponde al comando.');
+ if(!result.data.is_open)throw new Error('Lo stato nel database non corrisponde al comando.');
  if(v!==version)return;
- el('clubStatus').textContent=open?'● APERTO':'● CHIUSO';
  await refreshChat(v); await refreshBar(v); await refreshPrivate();
- barMessage(open?'Serata aperta!':'Serata chiusa.');
- alert(open?'Discoteca aperta!':'Discoteca chiusa!');
+ barMessage('Serata aperta!');
+ alert('Discoteca aperta!');
  }catch(e){console.error(e);alert('Errore gestione serata: '+(e.message||String(e)));barMessage(e.message||String(e));}
  finally{barBusy=false;}
 }
@@ -3065,7 +3196,8 @@ async function refreshClubSchedule({fill = false} = {}) {
    pending: 'Programmata', active: 'In corso', completed: 'Conclusa', missed: 'Saltata'
   }[data.status];
   summary.textContent = status + ' · ' + scheduleClock.format(new Date(data.opens_at)) +
-   ' → ' + scheduleClock.format(new Date(data.closes_at));
+   ' → avviso ' + scheduleClock.format(new Date(data.closes_at)) +
+   ' · chiusura ' + scheduleClock.format(new Date(Date.parse(data.closes_at) + 10 * 60000));
  }
  if (fill) {
   el('clubScheduleOpen').value = data?.status === 'pending' ? scheduleInputValue(data.opens_at) : '';
