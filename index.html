@@ -659,7 +659,7 @@ header .tagline{margin-top:0}
 
 </header>
 
-<div class="version">VERSIONE 5.0 • DJ CASH CONTROL</div>
+<div class="version">VERSIONE 5.1 • DISCO BAR</div>
 
 <section id="entry" class="auth">
 
@@ -782,6 +782,7 @@ In attesa della musica del DJ
 
 <h3>CHAT DELLA PISTA</h3>
 
+<div id="roundArea" hidden><button onclick="openRound()">🍻 OFFRI UN GIRO</button><div id="roundList" style="max-height:180px;overflow:auto"></div><p id="roundStatus" class="muted" role="status"></p></div>
 <div class="chat" id="chat"></div>
 
 <form class="composer" id="chatForm">
@@ -979,6 +980,7 @@ Chiudi DJ Control
 
 </dialog>
 
+<dialog id="roundDialog"><h3>🍻 Offri un giro alla pista</h3><label for="roundProduct">Drink</label><select id="roundProduct" onchange="roundCost()"></select><label for="roundQuantity">Numero di drink</label><select id="roundQuantity" onchange="roundCost()"><option>2</option><option>3</option><option>4</option></select><p id="roundCost"></p><button id="roundOffer" onclick="offerRound()">Conferma giro</button><button class="secondary" onclick="el('roundDialog').close()">Annulla</button></dialog>
 <dialog id="djStatsPanel"><h3>📊 STATISTICHE DJ</h3><div id="djStatsSummary"></div><div id="djStatsUsers" style="max-height:45vh;overflow:auto"></div><button onclick="refreshDJStats()">Aggiorna</button><button onclick="el('djStatsPanel').close();openDJ()">Indietro</button></dialog><dialog id="cashAdminPanel"><h3>💶 DJ CASH CONTROL</h3><p class="muted">SANDBOX • Importi simulati, non incassi reali. Totali lordi, senza commissioni.</p><div id="cashAdminTotals" aria-live="polite"></div><h3>Ultime 50 ricariche</h3><div id="cashAdminHistory" style="max-height:40vh;overflow:auto"></div><p id="cashAdminStatus" class="muted"></p><button onclick="refreshCashAdmin()">Aggiorna</button><button class="secondary" onclick="el('cashAdminPanel').close();openDJ()">Indietro</button></dialog><dialog id="modPanel"><h3>🛡️ BUTTAFUORI</h3><select id="modUser"></select><input id="modReason" placeholder="Motivo (facoltativo)" maxlength="500"><div class="djControls"><button onclick="moderate('mute',5)">Muta 5 min</button><button onclick="moderate('mute',15)">Muta 15 min</button><button onclick="moderate('mute',60)">Muta 60 min</button><button onclick="moderate('kick')">🚪 Buttafuori</button><button onclick="moderate('ban')">⛔ Ban</button></div><p id="modStatus"></p><h3>Provvedimenti</h3><div id="modActions"></div><h3>Segnalazioni</h3><div id="modReports"></div><button onclick="refreshModeration()">Aggiorna</button><button class="secondary" onclick="el('modPanel').close();openDJ()">Indietro</button></dialog><dialog id="giftDialog"><h3 id="giftTitle"></h3><p id="giftCost"></p><select id="giftReceiver"></select><label id="paymentLabel">Paga con <select id="giftPayment" onchange="updateGiftCost()"><option value="credits">Crediti</option><option value="points">Punti Pista</option></select></label><button id="giftConfirm" onclick="sendSelected()">Conferma</button><button class="secondary" onclick="el('giftDialog').close()">Annulla</button></dialog><div id="effect" aria-hidden="true">
 
 <div id="bunnyTitle">
@@ -1008,6 +1010,11 @@ let listenerTimer=null;
 let version=0;
 let chatRequest=0;
 let activeUserId=null;
+ el("roundDialog").close();
+ el("roundArea").hidden=true;
+ el("roundList").replaceChildren();
+ renderedRounds = "";
+ el("roundStatus").textContent="";
 
 const shot=`<svg viewBox="0 0 50 50">
 <path d="M10 7L15 44H35L40 7Z" fill="#ffffff15" stroke="#ffe0ef" stroke-width="2"/>
@@ -1075,6 +1082,7 @@ function showPage(id){
  window.scrollTo(0,0);
  if(id==='private')refreshPrivate();
  if(id==='wallet')refreshCash();
+ if(id==='home')refreshRounds();
 
 }
 
@@ -2981,6 +2989,123 @@ async function refreshCashAdmin(){
 
 function openDJStats(){if(!admin)return;el('djPanel').close();el('djStatsPanel').showModal();refreshDJStats();}
 async function refreshDJStats(){if(!admin)return;const v=version;const box=el('djStatsSummary'),list=el('djStatsUsers');box.textContent='Caricamento…';list.replaceChildren();const {data,error}=await db.rpc('dj_user_stats');if(v!==version||!admin)return;if(error){box.textContent=error.message;return;}for(const [label,value] of [['Iscritti con profilo',data.registered],['Presenti ora',onlineIds.length],['Accessi oggi',data.today],['Accessi ultimi 7 giorni',data.week],['Acquirenti test',data.test_buyers]]){const p=document.createElement('p');p.textContent=label+': '+value;box.append(p);}box.firstChild.remove();for(const u of data.users){const p=document.createElement('p');p.textContent=u.username+' • Iscritto: '+new Date(u.registered).toLocaleDateString('it-IT')+' • Ultimo login: '+(u.last_login?new Date(u.last_login).toLocaleString('it-IT'):'—');list.append(p);}}
+
+let roundBusy = false;
+let roundLoading = false;
+let renderedRounds = "";
+
+function openRound() {
+ if (!liveSession || !products.length) return;
+ fillSelect('roundProduct', products.map(product => ({id: product.id, username: product.name})));
+ roundCost();
+ el('roundDialog').showModal();
+}
+
+function roundCost() {
+ const product = products.find(item => String(item.id) === el('roundProduct').value);
+ const quantity = Number(el('roundQuantity').value);
+ el('roundCost').textContent = admin ? 'Gratis per il DJ' : (product?.price ?? 0) * quantity + ' crediti';
+}
+
+function offerRound() {
+ return roundAction('offer_round', {
+  p_product: Number(el('roundProduct').value),
+  p_quantity: Number(el('roundQuantity').value)
+ });
+}
+
+async function roundAction(name, args) {
+ if (roundBusy || !user || !liveSession) return;
+ roundBusy = true;
+ el('roundOffer').disabled = true;
+ const currentVersion = version;
+ try {
+  const {data, error} = await db.rpc(name, args);
+  if (currentVersion !== version) return;
+  if (error) throw error;
+  if (name === 'offer_round') el('roundDialog').close();
+  if (name === 'claim_round' && data === 'Pink Bunny' && confirm('Avviare 15 secondi di effetti visivi?')) {
+   startPink();
+  }
+  el('roundStatus').textContent = {
+   offer_round: 'Giro offerto alla pista!',
+   claim_round: 'Drink ricevuto!',
+   thank_round: 'Ringraziamento inviato!'
+  }[name];
+  await Promise.all([refreshRounds(), refreshBar(currentVersion), refreshChat(currentVersion)]);
+ } catch (error) {
+  if (currentVersion === version) alert(error.message || 'Operazione non riuscita.');
+ } finally {
+  roundBusy = false;
+  el('roundOffer').disabled = false;
+ }
+}
+
+async function refreshRounds() {
+ if (roundLoading || !user || !activeUserId || el('club').hidden) return;
+ const session = liveSession;
+ const currentVersion = version;
+ const userId = user.id;
+ if (!session) {
+  el('roundArea').hidden = true;
+  el('roundList').replaceChildren();
+  renderedRounds = '';
+  el('roundDialog').close();
+  return;
+ }
+ roundLoading = true;
+ try {
+  const rounds = await
+   db.from('public_rounds').select('id,sender_id,product_id,remaining,quantity,round_claims(thanked)')
+    .eq('session_id', session).order('id', {ascending: false});
+  if (currentVersion !== version || session !== liveSession) return;
+  if (rounds.error) {
+   el('roundArea').hidden = true;
+   return;
+  }
+  const snapshot = JSON.stringify([session, rounds.data, products.map(item => item.name),
+   rounds.data.map(round => pmName(round.sender_id))]);
+  el('roundArea').hidden = false;
+  if (snapshot === renderedRounds) return;
+  const entries = document.createDocumentFragment();
+  for (const round of rounds.data) {
+   const claim = round.round_claims[0];
+   if (!round.remaining && (!claim || claim.thanked)) continue;
+   const product = products.find(item => item.id === round.product_id);
+   const row = document.createElement('div');
+   row.className = 'pack';
+   const icon = drinks.find(drink => drink.name === product?.name)?.icon;
+   if (icon) {
+    const art = document.createElement('span');
+    art.style.cssText = 'display:inline-block;width:36px;vertical-align:middle';
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = icon;
+    row.append(art);
+   }
+   const description = document.createElement('p');
+   description.textContent = pmName(round.sender_id) + ' offre ' +
+    (product?.name || 'un drink') + ' · ' + round.remaining + '/' + round.quantity + ' disponibili';
+   row.append(description);
+   if (claim && !claim.thanked) {
+    row.append(pmButton('❤️ Ringrazia', () => roundAction('thank_round', {p_round: round.id})));
+   } else if (!claim && round.remaining && round.sender_id !== userId) {
+    row.append(pmButton('Accetta', () => roundAction('claim_round', {p_round: round.id})));
+   }
+   entries.append(row);
+  }
+  el('roundList').replaceChildren(entries);
+  renderedRounds = snapshot;
+ } catch (error) {
+  if (currentVersion === version) el('roundStatus').textContent = 'Giri temporaneamente non disponibili.';
+ } finally {
+  roundLoading = false;
+ }
+}
+
+setInterval(() => {
+ if (!document.hidden && !el('pistaChat').hidden) refreshRounds();
+}, 2500);
+
 </script>
 
 </body>
