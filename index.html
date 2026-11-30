@@ -719,6 +719,8 @@ L’ingresso è gratuito e riservato ai maggiorenni.
 CREA UN ACCOUNT
 </button>
 
+<button type="button" class="secondary" id="forgotPassword">Password dimenticata?</button>
+
 <div id="signupRules" hidden>
 <label><input type="checkbox" id="signupRulesAccepted">
 Accetto il <a href="/regolamento.html" target="_blank" rel="noopener">Regolamento di Adriatika</a>.
@@ -726,6 +728,23 @@ Accetto il <a href="/regolamento.html" target="_blank" rel="noopener">Regolament
 <button type="button" id="confirmSignup">CONFERMA ISCRIZIONE</button>
 </div>
 
+</form>
+
+<form id="resetRequestForm" hidden>
+<h3>Reimposta la password</h3>
+<label for="resetEmail">Email del tuo account</label>
+<input id="resetEmail" type="email" autocomplete="email" required>
+<button type="submit">Invia il link via email</button>
+<button type="button" class="secondary" id="cancelReset">Torna all’accesso</button>
+</form>
+
+<form id="newPasswordForm" hidden>
+<h3>Scegli una nuova password</h3>
+<label for="newPassword">Nuova password (almeno 8 caratteri)</label>
+<input id="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+<label for="confirmNewPassword">Conferma la nuova password</label>
+<input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+<button type="submit">Salva la nuova password</button>
 </form>
 
 <form id="rulesForm" hidden>
@@ -2629,6 +2648,8 @@ async function enter(session,force=false){
  el('entryLogout').hidden=!user;
 
  el('authForm').hidden=!!user;
+ el('resetRequestForm').hidden=true;
+ el('newPasswordForm').hidden=true;
 
  el('profileForm').hidden=true;
  el('rulesForm').hidden=true;
@@ -3038,6 +3059,87 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 /* LOGIN */
+
+let requestingPasswordReset = false;
+let recoveringPassword = false;
+let savingPassword = false;
+
+el('forgotPassword').onclick = () => {
+ requestingPasswordReset = true;
+ el('authForm').hidden = true;
+ el('resetRequestForm').hidden = false;
+ el('resetEmail').value = el('email').value;
+ status('');
+ el('resetEmail').focus();
+};
+
+el('cancelReset').onclick = () => {
+ requestingPasswordReset = false;
+ el('resetRequestForm').hidden = true;
+ el('authForm').hidden = false;
+ status('');
+ el('email').focus();
+};
+
+el('resetRequestForm').onsubmit = async event => {
+ event.preventDefault();
+ if (!db) return;
+ const submit = event.currentTarget.querySelector('button[type="submit"]');
+ if (submit.disabled) return;
+ submit.disabled = true;
+ status('Invio del link in corso…');
+ try {
+  const {error} = await db.auth.resetPasswordForEmail(el('resetEmail').value.trim(), {
+   redirectTo: location.origin + '/'
+  });
+  if (error) throw error;
+  if (requestingPasswordReset) {
+   status('Se l’email è associata a un account, riceverai un link per reimpostare la password.');
+  }
+ } catch {
+  if (requestingPasswordReset) status('Invio non riuscito. Riprova tra qualche minuto.');
+ } finally {
+  submit.disabled = false;
+ }
+};
+
+function openPasswordRecovery() {
+ requestingPasswordReset = false;
+ el('club').hidden = true;
+ el('entry').hidden = false;
+ el('djToggle').hidden = true;
+ el('entryLogout').hidden = true;
+ for (const id of ['authForm', 'resetRequestForm', 'rulesForm', 'profileForm']) el(id).hidden = true;
+ el('newPasswordForm').hidden = false;
+ status('');
+ el('newPassword').focus();
+}
+
+el('newPasswordForm').onsubmit = async event => {
+ event.preventDefault();
+ if (!db || !recoveringPassword || savingPassword) return;
+ const password = el('newPassword').value;
+ if (password !== el('confirmNewPassword').value) {
+  status('Le due password devono coincidere.');
+  el('confirmNewPassword').focus();
+  return;
+ }
+ const submit = event.currentTarget.querySelector('button[type="submit"]');
+ savingPassword = submit.disabled = true;
+ status('Salvataggio della password…');
+ try {
+  const {error} = await db.auth.updateUser({password});
+  if (error) throw error;
+  el('newPasswordForm').reset();
+  recoveringPassword = false;
+  const {data} = await db.auth.getSession();
+  await enter(data.session, true);
+ } catch {
+  status('Salvataggio non riuscito. Riprova oppure richiedi un nuovo link da «Password dimenticata?».');
+ } finally {
+  savingPassword = submit.disabled = false;
+ }
+};
 
 el('authForm').onsubmit=async e=>{
 
@@ -3676,13 +3778,27 @@ try{
 
  );
 
+ const recoveryLinkError = new URLSearchParams(location.hash.slice(1)).get('error_code')
+  || new URLSearchParams(location.search).get('error_code');
+
  db.auth.onAuthStateChange((event,session)=>{
+
+ if(event==='PASSWORD_RECOVERY' && session){
+  recoveringPassword=true;
+  openPasswordRecovery();
+  return;
+ }
 
  if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){
 
  setTimeout(()=>{
 
- enter(session).catch(error=>status(error.message));
+ if(recoveringPassword || savingPassword || (event==='INITIAL_SESSION' && requestingPasswordReset))return;
+ enter(session).then(()=>{
+  if(!session && event==='INITIAL_SESSION' && recoveryLinkError){
+   status('Il link è scaduto o non è valido. Puoi richiederne uno nuovo.');
+  }
+ }).catch(error=>status(error.message));
 
  },0);
 
