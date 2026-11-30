@@ -1382,6 +1382,7 @@ let masterActive=false;
 let publishBusy=false;
 let publishAgain=false;
 let loadingMusic=false;
+let scheduledDJStart=false;
 let lastCorrection=0;
 let playerGeneration=0;
 let djPlaylist=null;
@@ -1493,6 +1494,7 @@ function resetMusic(){
  pendingMusic=null;
  playerReady=false;
  sharedMusic=null;
+ scheduledDJStart=false;
  masterActive=false;
  audioBlocked=false;
  waitingForPlayback=false;
@@ -1867,6 +1869,7 @@ function createYoutubePlayer(music){
  el('trackStatus').textContent='Pronto: avvia la musica';
 
  el('syncStatus').textContent='🎧 Console DJ';
+ if(music.type==='video') startScheduledDJMusic();
 
  }else{
 
@@ -1887,6 +1890,7 @@ function createYoutubePlayer(music){
  if(admin){
   initializeDJPlaylist(music, player);
   updateDJPlaylistDuration(player);
+  if(event.data===5||event.data===1) startScheduledDJMusic();
  }
 
  if(event.data===1){
@@ -1971,7 +1975,9 @@ function createYoutubePlayer(music){
 
  el('activateAudio').hidden=false;
 
- el('syncStatus').textContent='Premi per attivare la musica';
+ el('syncStatus').textContent=admin
+  ?'Avvio automatico bloccato dal browser. Premi Attiva audio.'
+  :'Premi per attivare la musica';
 
  },
 
@@ -2010,6 +2016,11 @@ function createYoutubePlayer(music){
  }
 
  youtubePlayer=new YT.Player('youtubePlayer',settings);
+ const frame=youtubePlayer.getIframe();
+ const permissions=frame?.getAttribute('allow')||'';
+ if(frame&&!permissions.split(';').some(value=>/^autoplay\b/.test(value.trim()))){
+  frame.setAttribute('allow',[permissions,'autoplay'].filter(Boolean).join('; '));
+ }
 
 }
 
@@ -2996,6 +3007,8 @@ function receiveClub(data){
 
  }
 
+ const justOpened=admin&&sharedMusic?.is_open===false&&data.is_open===true;
+ if(!data.is_open) scheduledDJStart=false;
  const oldVideo=sharedMusic?.current_video_id;
 
  const changedVideo=oldVideo!==data.current_video_id;
@@ -3040,6 +3053,7 @@ function receiveClub(data){
  }
 
  applyMusic(data.youtube_url);
+ if(justOpened) void checkScheduledDJOpening(version);
 
  if(!admin){
 
@@ -3047,6 +3061,21 @@ function receiveClub(data){
 
  }
 
+}
+
+function startScheduledDJMusic(){
+ if(!admin||!scheduledDJStart||!sharedMusic?.is_open||!playerReady||!youtubePlayer||loadingMusic)return;
+ const state=youtubePlayer.getPlayerState();
+ if(parseYoutubeLink(sharedMusic.youtube_url)?.type==='playlist'&&state===-1)return;
+ scheduledDJStart=false;
+ if(state!==1&&state!==3) musicCommand('playVideo');
+}
+
+async function checkScheduledDJOpening(v){
+ const {data,error}=await db.from('club_schedule').select('status').maybeSingle();
+ if(error||v!==version||!admin||!sharedMusic?.is_open||data?.status!=='active')return;
+ scheduledDJStart=true;
+ startScheduledDJMusic();
 }
 
 async function refreshClub(v){
