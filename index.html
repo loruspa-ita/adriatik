@@ -707,6 +707,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <p id="closedClubOpening" role="status"></p>
 <p id="closedHonoraryBadge" hidden>🏅 Membro onorario · ∞ crediti al bar</p>
 <button type="button" class="secondary" id="closedClubAccess">Accedi o registrati</button>
+<button type="button" class="secondary" id="closedHonoraryRedeem" hidden>Riscatta codice</button>
 <button type="button" class="secondary" id="closedClubLogout" hidden>Esci</button>
 </section>
 
@@ -1019,6 +1020,15 @@ In attesa della musica del DJ
 <p id="cashStatus" class="muted" role="status"></p>
 <button class="secondary" onclick="refreshCash()">Aggiorna saldo e storico</button>
 <h3 style="margin-top:16px">STORICO RICARICHE</h3><div id="cashHistory"></div></div>
+<div id="honoraryWallet">
+ <form id="honoraryCodeForm" class="panel">
+  <h3>RISCATTA UN CODICE</h3>
+  <label for="honoraryCode">Codice Membro onorario</label>
+  <input id="honoraryCode" type="text" required maxlength="40" autocapitalize="characters" autocomplete="off" spellcheck="false">
+  <button type="submit">Riscatta codice</button>
+  <p id="honoraryCodeStatus" class="muted" role="status"></p>
+ </form>
+</div>
 <div id="pointsBox">
 
 <div class="muted">I TUOI PUNTI PISTA</div>
@@ -1149,12 +1159,14 @@ La tua riproduzione determina la musica condivisa della pista.
  <form id="honoraryInviteForm">
   <label for="honoraryEmail">Email del destinatario</label>
   <input id="honoraryEmail" type="email" required maxlength="254">
-  <button type="submit">Crea invito monouso</button>
+  <button type="submit">Crea invito monouso con email</button>
+  <button type="submit" class="secondary" id="createHonoraryCard" formnovalidate>Crea card senza email</button>
  </form>
  <div id="honoraryShare" hidden>
   <label for="honoraryMessage">Da mandare su Messenger</label>
-  <textarea id="honoraryMessage" rows="4" readonly></textarea>
-  <button type="button" onclick="copyHonoraryMessage()">Copia messaggio e link</button>
+  <textarea id="honoraryMessage" rows="7" readonly></textarea>
+  <button type="button" onclick="copyHonoraryMessage()">Copia per Messenger</button>
+  <button type="button" class="secondary" id="downloadHonoraryCard" hidden onclick="downloadHonoraryCard(this.dataset.code)">Scarica card PNG</button>
  </div>
  <p id="honoraryDJStatus" class="muted" role="status"></p>
  <div id="honoraryInviteList"></div>
@@ -1174,6 +1186,11 @@ La tua riproduzione determina la musica condivisa della pista.
 Chiudi DJ Control
 </button>
 
+</dialog>
+
+<dialog id="honoraryCodeDialog" aria-label="Riscatta un codice">
+ <div id="closedHonoraryForm"></div>
+ <button type="button" class="secondary" onclick="el('honoraryCodeDialog').close()">Chiudi</button>
 </dialog>
 
 <dialog id="honoraryResult" aria-labelledby="honoraryResultTitle">
@@ -1304,7 +1321,7 @@ async function refreshHonoraryInvites() {
   const row = document.createElement('div');
   row.className = 'person';
   const state = invite.revoked_at ? 'Revocato' : invite.redeemed_at ? 'Riscattato' : 'Da riscattare';
-  row.textContent = invite.recipient_email + ' · ' + state;
+  row.textContent = (invite.recipient_email ?? 'Card senza email #' + invite.id) + ' · ' + state;
   if (!invite.revoked_at) {
    const button = document.createElement('button');
    button.type = 'button';
@@ -1326,6 +1343,39 @@ async function refreshHonoraryInvites() {
   }
   list.append(row);
  }
+}
+
+function downloadHonoraryCard(code) {
+ const canvas = document.createElement('canvas');
+ canvas.width = 1080;
+ canvas.height = 640;
+ const ctx = canvas.getContext('2d');
+ const background = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+ background.addColorStop(0, '#190d35');
+ background.addColorStop(1, '#080d1a');
+ ctx.fillStyle = background;
+ ctx.fillRect(0, 0, canvas.width, canvas.height);
+ ctx.strokeStyle = '#b88aff';
+ ctx.lineWidth = 3;
+ ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64);
+ ctx.textAlign = 'center';
+ const lines = [
+  ['ADRIATIKA', 120, 'bold 34px sans-serif', '#d2b2ff'],
+  ['Membro onorario', 218, 'bold 70px sans-serif', '#ffffff'],
+  ['∞ Crediti per drink virtuali', 283, '34px sans-serif', '#78f6ff'],
+  [code, 388, 'bold 43px monospace', '#ffffff'],
+  ['adriatika.it · Crediti → Riscatta un codice', 484, '31px sans-serif', '#ffffff'],
+  ['Monouso · Il badge resta al primo profilo che riscatta il codice', 539, '23px sans-serif', '#d2b2ff']
+ ];
+ for (const [label, y, font, color] of lines) {
+  ctx.font = font;
+  ctx.fillStyle = color;
+  ctx.fillText(label, canvas.width / 2, y, canvas.width - 100);
+ }
+ const link = document.createElement('a');
+ link.download = 'Adriatika-Membro-onorario.png';
+ link.href = canvas.toDataURL('image/png');
+ link.click();
 }
 
 async function copyHonoraryMessage() {
@@ -2806,7 +2856,11 @@ async function enter(session,force=false){
  el('honoraryDJStatus').textContent = '';
  el('honoraryShare').hidden = true;
  el('honoraryMessage').value = '';
+ delete el('downloadHonoraryCard').dataset.code;
  el('honoraryResult').close();
+ el('honoraryCodeDialog').close();
+ el('honoraryCodeForm').reset();
+ el('honoraryCodeStatus').textContent = '';
  el('honoraryWelcome').hidden = !pendingHonoraryInvite;
 
  activeUserId=null;
@@ -4141,6 +4195,8 @@ function renderClosedClub() {
  el('closedClub').hidden = !closed;
  el('closedClubAccess').hidden = !!(user || showAuth);
  el('closedClubLogout').hidden = !user || !activeUserId;
+ el('closedHonoraryRedeem').hidden = !activeUserId;
+ if (!closed) el('honoraryCodeDialog').close();
  const opening = Date.parse(clubDoorNextOpening);
  const label = el('closedClubOpening');
  const text = opening > Date.now()
@@ -4174,26 +4230,82 @@ el('closedClubLogout').onclick = () => {
  logout();
 };
 
+el('closedHonoraryRedeem').onclick = () => {
+ el('closedHonoraryForm').append(el('honoraryCodeForm'));
+ el('honoraryCodeDialog').showModal();
+};
+el('honoraryCodeDialog').onclose = () => {
+ el('honoraryWallet').append(el('honoraryCodeForm'));
+};
+el('honoraryCodeForm').onsubmit = async event => {
+ event.preventDefault();
+ if (!user || activeUserId !== user.id) return;
+ const input = el('honoraryCode');
+ const message = el('honoraryCodeStatus');
+ const code = input.value.toLowerCase().replace(/[\s-]/g, '');
+ if (!/^[a-f0-9]{24}$/.test(code)) {
+  message.textContent = 'Controlla il codice sulla card e riprova.';
+  return;
+ }
+ const v = version;
+ const button = event.currentTarget.querySelector('button');
+ button.disabled = true;
+ message.textContent = 'Verifica del codice…';
+ try {
+  const {data, error} = await db.rpc('redeem_honorary_invite', {p_token: code});
+  if (v !== version) return;
+  if (error) throw error;
+  if (data === 'redeemed' || data === 'already_active') {
+   honoraryMembers.add(user.id);
+   for (const id of ['balance', 'walletBalance', 'cashBalance']) el(id).textContent = '∞';
+   renderClosedClub();
+   input.value = '';
+   message.textContent = data === 'redeemed'
+    ? '🏅 Badge attivato. Ora hai crediti illimitati al bar.'
+    : '🏅 Hai già riscattato questo codice sul tuo profilo.';
+   void refreshBar(v);
+  } else {
+   message.textContent = data === 'wrong_account' ? 'Verifica la tua email prima di riscattare il codice.' :
+    'Questo codice è già stato usato, è stato revocato o non è valido.';
+  }
+ } catch {
+  if (v === version) message.textContent = 'Riscatto non riuscito. Riprova tra poco.';
+ } finally {
+  button.disabled = false;
+ }
+};
+
 el('honoraryInviteForm').onsubmit = async event => {
  event.preventDefault();
  if (!admin) return;
  const v = version;
- const button = event.currentTarget.querySelector('button');
- button.disabled = true;
+ const card = event.submitter?.id === 'createHonoraryCard';
+ const buttons = event.currentTarget.querySelectorAll('button[type="submit"]');
+ buttons.forEach(button => {button.disabled = true;});
  try {
-  const {data, error} = await db.rpc('create_honorary_invite', {p_email: el('honoraryEmail').value});
+  const {data, error} = card ? await db.rpc('create_honorary_card')
+   : await db.rpc('create_honorary_invite', {p_email: el('honoraryEmail').value});
   if (v !== version) return;
   if (error) throw error;
   const url = new URL('/', location.origin);
-  url.searchParams.set('onorario', data);
-  el('honoraryMessage').value = '🏅 Ti invito su Adriatika come Membro onorario! Entra con la tua email e attiva il tuo badge per prendere e offrire drink virtuali senza limiti. L’invito è personale e si riscatta una volta sola.\n\n' + url.href;
+  if (card) {
+   const code = data.toUpperCase().match(/.{4}/g).join('-');
+   el('downloadHonoraryCard').dataset.code = code;
+   el('honoraryMessage').value = '🏅 ADRIATIKA · MEMBRO ONORARIO\n∞ Crediti per prendere e offrire drink virtuali\n\nCodice monouso: ' + code +
+    '\n\nAccedi o registrati su ' + url.href + ' e vai su Crediti → Riscatta un codice. Il badge resta sul primo profilo che usa il codice.';
+  } else {
+   delete el('downloadHonoraryCard').dataset.code;
+   url.searchParams.set('onorario', data);
+   el('honoraryMessage').value = '🏅 Ti invito su Adriatika come Membro onorario! Entra con la tua email e attiva il tuo badge per prendere e offrire drink virtuali senza limiti. L’invito è personale e si riscatta una volta sola.\n\n' + url.href;
+  }
+  el('downloadHonoraryCard').hidden = !card;
   el('honoraryShare').hidden = false;
-  el('honoraryDJStatus').textContent = 'Invito creato.';
+  el('honoraryDJStatus').textContent = card ? 'Card creata.' : 'Invito creato.';
   await refreshHonoraryInvites();
  } catch (error) {
   if (v === version) el('honoraryDJStatus').textContent = error.message;
  } finally {
-  button.disabled = false;
+  buttons.forEach(button => {button.disabled = false;});
  }
 };
 
