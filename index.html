@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#160c28">
 <title>Adriatika | Discoteca virtuale anni ’90</title>
 <meta name="description" content="Adriatika è la discoteca virtuale ispirata agli anni ’90. Entra gratis, ascolta la musica, chatta con gli altri e offri drink virtuali. Riservata ai maggiorenni.">
+<meta name="referrer" content="origin">
 <link rel="canonical" href="https://www.adriatika.it/">
   <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
 <meta property="og:type" content="website">
@@ -704,6 +705,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <section id="closedClub" class="panel" aria-labelledby="closedClubTitle" hidden>
 <h1 id="closedClubTitle">Ora siamo chiusi</h1>
 <p id="closedClubOpening" role="status"></p>
+<p id="closedHonoraryBadge" hidden>🏅 Membro onorario · ∞ crediti al bar</p>
 <button type="button" class="secondary" id="closedClubAccess">Accedi o registrati</button>
 <button type="button" class="secondary" id="closedClubLogout" hidden>Esci</button>
 </section>
@@ -718,6 +720,8 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 Ascolta la musica, chatta con gli altri e offri drink virtuali al Disco Bar.
 L’ingresso è gratuito e riservato ai maggiorenni.
 </p>
+
+<p id="honoraryWelcome" class="muted" hidden>🏅 Hai ricevuto un invito da Membro onorario. Accedi o registrati con l’email a cui è riservato.</p>
 
 <form id="authForm">
 
@@ -1140,7 +1144,22 @@ La tua riproduzione determina la musica condivisa della pista.
  <button id="cancelClubSchedule" type="button" class="secondary" hidden>Annulla programmazione</button>
  <p id="clubScheduleStatus" class="muted" role="status"></p>
 </details>
-<h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><h3>ANIMAZIONE DELLA PISTA</h3>
+<h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><details id="honoraryDJ" ontoggle="if(this.open) refreshHonoraryInvites()">
+ <summary>Membri onorari</summary>
+ <form id="honoraryInviteForm">
+  <label for="honoraryEmail">Email del destinatario</label>
+  <input id="honoraryEmail" type="email" required maxlength="254">
+  <button type="submit">Crea invito monouso</button>
+ </form>
+ <div id="honoraryShare" hidden>
+  <label for="honoraryMessage">Da mandare su Messenger</label>
+  <textarea id="honoraryMessage" rows="4" readonly></textarea>
+  <button type="button" onclick="copyHonoraryMessage()">Copia messaggio e link</button>
+ </div>
+ <p id="honoraryDJStatus" class="muted" role="status"></p>
+ <div id="honoraryInviteList"></div>
+</details>
+<h3>ANIMAZIONE DELLA PISTA</h3>
 
 <button id="challengeStart" onclick="launchChallenge()">🙌 SU LE MANI!</button>
 
@@ -1155,6 +1174,12 @@ La tua riproduzione determina la musica condivisa della pista.
 Chiudi DJ Control
 </button>
 
+</dialog>
+
+<dialog id="honoraryResult" aria-labelledby="honoraryResultTitle">
+ <h3 id="honoraryResultTitle">🏅 Membro onorario</h3>
+ <p id="honoraryResultText"></p>
+ <button type="button" onclick="el('honoraryResult').close()">OK</button>
 </dialog>
 
 <dialog id="personActions" aria-labelledby="personActionsName">
@@ -1222,6 +1247,97 @@ const el=id=>document.getElementById(id);
 let db;
 let user=null;
 let admin=false;
+let honoraryMembers = new Set();
+const hasUnlimitedBar = () => admin || honoraryMembers.has(user?.id);
+
+const honoraryStorageKey = 'adriatika-honorary-invite';
+const honoraryUrl = new URL(location.href);
+let pendingHonoraryInvite = '';
+try { pendingHonoraryInvite = localStorage.getItem(honoraryStorageKey) || ''; } catch {}
+const incomingHonoraryInvite = honoraryUrl.searchParams.get('onorario');
+if (incomingHonoraryInvite !== null) {
+ if (/^[a-f0-9]{64}$/.test(incomingHonoraryInvite)) {
+  pendingHonoraryInvite = incomingHonoraryInvite;
+  try { localStorage.setItem(honoraryStorageKey, incomingHonoraryInvite); } catch {}
+ }
+ honoraryUrl.searchParams.delete('onorario');
+ history.replaceState(history.state, '', honoraryUrl);
+}
+
+function showHonoraryResult(message) {
+ el('honoraryResultText').textContent = message;
+ if (!el('honoraryResult').open) el('honoraryResult').showModal();
+}
+
+async function redeemHonoraryInvite(v) {
+ if (!pendingHonoraryInvite) return;
+ const {data, error} = await db.rpc('redeem_honorary_invite', {p_token: pendingHonoraryInvite});
+ if (v !== version) return;
+ if (error || data === 'wrong_account') {
+  showHonoraryResult(error ? 'Riscatto non riuscito. Riprova riaprendo l’invito.' :
+   'Questo invito è riservato a un’altra email. Esci e accedi con l’indirizzo a cui è stato assegnato.');
+  return;
+ }
+ pendingHonoraryInvite = '';
+ try { localStorage.removeItem(honoraryStorageKey); } catch {}
+ el('honoraryWelcome').hidden = true;
+ if (data === 'redeemed' || data === 'already_active') {
+  honoraryMembers.add(user.id);
+  showHonoraryResult('Badge attivo! Puoi prendere e offrire drink virtuali con crediti illimitati.');
+ } else {
+  showHonoraryResult('Questo invito è già stato usato oppure è stato revocato.');
+ }
+}
+
+async function refreshHonoraryInvites() {
+ if (!admin) return;
+ const v = version;
+ const {data, error} = await db.rpc('list_honorary_invites');
+ if (v !== version) return;
+ if (error) {
+  el('honoraryDJStatus').textContent = error.message;
+  return;
+ }
+ const list = el('honoraryInviteList');
+ list.replaceChildren();
+ for (const invite of data) {
+  const row = document.createElement('div');
+  row.className = 'person';
+  const state = invite.revoked_at ? 'Revocato' : invite.redeemed_at ? 'Riscattato' : 'Da riscattare';
+  row.textContent = invite.recipient_email + ' · ' + state;
+  if (!invite.revoked_at) {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.textContent = 'Revoca';
+   button.onclick = async () => {
+    if (!confirm('Revocare questo invito e il badge eventualmente assegnato?')) return;
+    button.disabled = true;
+    const {error} = await db.rpc('revoke_honorary_invite', {p_id: invite.id});
+    if (v !== version) return;
+    if (error) {
+     el('honoraryDJStatus').textContent = error.message;
+     button.disabled = false;
+    } else {
+     el('honoraryDJStatus').textContent = 'Invito revocato.';
+     await refreshHonoraryInvites();
+    }
+   };
+   row.append(button);
+  }
+  list.append(row);
+ }
+}
+
+async function copyHonoraryMessage() {
+ const message = el('honoraryMessage');
+ try {
+  await navigator.clipboard.writeText(message.value);
+  el('honoraryDJStatus').textContent = 'Messaggio copiato. Puoi incollarlo in Messenger.';
+ } catch {
+  message.select();
+  el('honoraryDJStatus').textContent = 'Copia il testo selezionato e incollalo in Messenger.';
+ }
+}
 let channel=null;
 let refreshTimer=null;
 let masterTimer=null;
@@ -1280,7 +1396,7 @@ function renderBar(id){
  const b=document.createElement('button'); b.className='drink'; b.disabled=!liveSession;
  const art=drinks.find(x=>x.name===d.name)?.icon||'';
  b.innerHTML='<div class="art">'+art+'</div><div class="drinkname"></div><div class="price"></div>';
- b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=admin?'GRATIS':'◉ '+d.price+(d.points_price?' / '+d.points_price+' pt':'');
+ b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=hasUnlimitedBar()?'GRATIS':'◉ '+d.price+(d.points_price?' / '+d.points_price+' pt':'');
  b.onclick=()=>chooseGift(d,false,id==='giftBar'); el(id).append(b);
  }
 }
@@ -2683,6 +2799,15 @@ async function enter(session,force=false){
  el('cashBalance').textContent='—'; el('cashHistory').replaceChildren(); el('cashStatus').textContent='';
 
  admin=false;
+ honoraryMembers.clear();
+ el('honoraryDJ').open = false;
+ el('honoraryInviteForm').reset();
+ el('honoraryInviteList').replaceChildren();
+ el('honoraryDJStatus').textContent = '';
+ el('honoraryShare').hidden = true;
+ el('honoraryMessage').value = '';
+ el('honoraryResult').close();
+ el('honoraryWelcome').hidden = !pendingHonoraryInvite;
 
  activeUserId=null;
  el("roundDialog").close();
@@ -2816,17 +2941,22 @@ async function enter(session,force=false){
  if(v!==version)return;
  if(access.error){status(access.error.message);return;}
  if(['banned','kicked'].includes(access.data)){status(access.data==='banned'?'Account bannato.':'Espulso per questa serata.');return;}
- el('freePanel').hidden=admin;
+ await redeemHonoraryInvite(v);
+ if(v!==version)return;
+ const honorary = await db.rpc('honorary_members');
+ if(v!==version)return;
+ if(!honorary.error) honoraryMembers = new Set(honorary.data);
+ el('freePanel').hidden=hasUnlimitedBar();
 
  activeUserId=user.id;
 
- el('balance').textContent=admin?'∞':wallet.data.credits;
+ el('balance').textContent=hasUnlimitedBar()?'∞':wallet.data.credits;
 
- el('walletBalance').textContent=admin?'∞':wallet.data.credits;
+ el('walletBalance').textContent=hasUnlimitedBar()?'∞':wallet.data.credits;
 
  el('pointsValue').textContent=wallet.data.pista_points;
 
- el('myName').textContent=profile.username;
+ el('myName').textContent=honoraryName(user.id,profile.username);
 
  el('djToggle').hidden=!admin;
 
@@ -3452,7 +3582,8 @@ el('chatForm').onsubmit=async e=>{
 
 /* VIRTUAL BAR 4.4 */
 let ranking=new Map();
-function rankName(uid,name){const a=ranking.get(uid);return a?.rank_title?a.rank_icon+' '+a.rank_title+' · '+name:name;}
+function honoraryName(uid,name){return honoraryMembers.has(uid) ? '🏅 '+name+' · Membro onorario' : name;}
+function rankName(uid,name){name=honoraryName(uid,name);const a=ranking.get(uid);return a?.rank_title?a.rank_icon+' '+a.rank_title+' · '+name:name;}
 function renderRanking(rows){ranking=new Map(rows.map(a=>[a.user_id,a]));const list=el('rankingList');list.replaceChildren();rows.forEach((a,i)=>{const row=document.createElement('div');row.className='person';row.textContent=(i+1)+'. '+rankName(a.user_id,a.username)+' — '+a.total_points+' pt';list.append(row);});for(const n of document.querySelectorAll('[data-rank-uid]')){n.textContent=(n.classList.contains('username')?'':'🟢 ')+rankName(n.dataset.rankUid,n.dataset.baseName)+(n.classList.contains('username')?': ':'');}}
 let products=[],liveSession=null,onlineIds=[],profiles=[],selectedGift=null,barBusy=false,barRequest=0;
 function resetBar(){el('drinkProgress').replaceChildren();ranking.clear();el("rankingList").replaceChildren();el("lifetimePoints").textContent="0";el("myRank").textContent="";products=[];liveSession=null;onlineIds=[];profiles=[];selectedGift=null;barRequest++;el('incoming').hidden=true;el('incoming').replaceChildren();el('giftHistory').replaceChildren();el('giftDialog').close();el('barStatus').textContent='';el('freeButton').disabled=true;renderBar('bar');renderBar('giftBar');}
@@ -3460,11 +3591,17 @@ function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textConte
 function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
 function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
 async function refreshBar(v=version){if(!user||!activeUserId||v!==version)return;const req=++barRequest,uid=user.id;try{
-const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking'),db.rpc('get_next_club_opening')]);
+const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking'),db.rpc('honorary_members'),db.rpc('get_next_club_opening')]);
 if(v!==version||req!==barRequest)return;for(const r of results.slice(0,-1))if(r.error)throw r.error;
-const [pr,session,w,people,gifts,ranks,nextOpening]=results.map(r=>r.data);renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
+const [pr,session,w,people,gifts,ranks,members,nextOpening]=results.map(r=>r.data);
+honoraryMembers = new Set(members);
+const ownProfile = people.find(person=>person.id===uid);
+if(ownProfile) el('myName').textContent=honoraryName(uid,ownProfile.username);
+el('freePanel').hidden=hasUnlimitedBar();
+el('closedHonoraryBadge').hidden=!honoraryMembers.has(uid);
+renderRanking(ranks||[]);el("lifetimePoints").textContent=w.lifetime_pista_points;el("myRank").textContent=ranking.get(uid)?.rank_title||"";products=pr;liveSession=session?.id??null;profiles=people;updateRecipients();el('clubStatus').textContent=session?.closing_at?'● IN CHIUSURA':liveSession?'● APERTO':'● CHIUSO';
 renderNextClubOpening(!session ? nextOpening : null);
-updateLastCall(session);el('balance').textContent=admin?'∞':w.credits;el('walletBalance').textContent=admin?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
+updateLastCall(session);el('balance').textContent=hasUnlimitedBar()?'∞':w.credits;el('walletBalance').textContent=hasUnlimitedBar()?'∞':w.credits;el('pointsValue').textContent=w.pista_points;
 refreshDrinkProgress(session?.id,uid,v,req);
 if(session?.closing_at){
  const claim=await db.from('last_call_claims').select('session_id').eq('session_id',session.id).eq('user_id',uid).maybeSingle();
@@ -3501,10 +3638,10 @@ async function refreshDrinkProgress(sessionId, uid, v, request) {
  el('drinkProgress').replaceChildren(...entries);
 }
 
-function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=admin||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
-function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=admin||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
+function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=hasUnlimitedBar()||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
+function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
-async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (!admin&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(admin?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
+async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (honoraryMembers.has(user.id)&&!admin ? db.rpc('honorary_bar_order',{p_product:g.d.id,p_receiver:receiver,p_quantity:null}) : !hasUnlimitedBar()&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(hasUnlimitedBar()?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
 let lastCallSession = null;
 let lastCallDeadline = 0;
@@ -3995,7 +4132,8 @@ let closedClubAuthRequested = false;
 
 function renderClosedClub() {
  const closed = clubDoorOpen === false && !admin;
- const showAuth = closedClubAuthRequested || recoveringPassword || (user && !activeUserId);
+ el('closedHonoraryBadge').hidden = !honoraryMembers.has(user?.id);
+ const showAuth = (!user && pendingHonoraryInvite) || closedClubAuthRequested || recoveringPassword || (user && !activeUserId);
  const root = document.documentElement;
  const wasClosed = root.classList.contains('club-closed');
  root.classList.toggle('club-closed', closed);
@@ -4034,6 +4172,29 @@ el('closedClubAccess').onclick = () => {
 el('closedClubLogout').onclick = () => {
  closedClubAuthRequested = false;
  logout();
+};
+
+el('honoraryInviteForm').onsubmit = async event => {
+ event.preventDefault();
+ if (!admin) return;
+ const v = version;
+ const button = event.currentTarget.querySelector('button');
+ button.disabled = true;
+ try {
+  const {data, error} = await db.rpc('create_honorary_invite', {p_email: el('honoraryEmail').value});
+  if (v !== version) return;
+  if (error) throw error;
+  const url = new URL('/', location.origin);
+  url.searchParams.set('onorario', data);
+  el('honoraryMessage').value = '🏅 Ti invito su Adriatika come Membro onorario! Entra con la tua email e attiva il tuo badge per prendere e offrire drink virtuali senza limiti. L’invito è personale e si riscatta una volta sola.\n\n' + url.href;
+  el('honoraryShare').hidden = false;
+  el('honoraryDJStatus').textContent = 'Invito creato.';
+  await refreshHonoraryInvites();
+ } catch (error) {
+  if (v === version) el('honoraryDJStatus').textContent = error.message;
+ } finally {
+  button.disabled = false;
+ }
 };
 
 /* AVVIO ADRIATIK */
@@ -4103,7 +4264,7 @@ async function refreshCash(){
  ]);
  if(v!==version||user?.id!==uid)return;
  if(w.error||h.error)throw new Error(w.error?.message||h.error?.message);
- el('cashBalance').textContent=w.data?.credits??0;
+ el('cashBalance').textContent=hasUnlimitedBar()?'∞':(w.data?.credits??0);
  const list=el('cashHistory');list.replaceChildren();
  for(const item of h.data||[]){const row=document.createElement('div');row.className='pack';row.textContent='+'+item.credits+' crediti • '+(item.amount_cents/100).toFixed(2).replace('.',',')+' € • '+new Date(item.created_at).toLocaleString('it-IT');list.append(row);}
  if(!list.children.length)list.textContent='Nessuna ricarica registrata.';
@@ -4521,7 +4682,7 @@ function openRound() {
 function roundCost() {
  const product = products.find(item => String(item.id) === el('roundProduct').value);
  const quantity = Number(el('roundQuantity').value);
- el('roundCost').textContent = admin ? 'Gratis per il DJ' : (product?.price ?? 0) * quantity + ' crediti';
+ el('roundCost').textContent = hasUnlimitedBar() ? 'Gratis' : (product?.price ?? 0) * quantity + ' crediti';
 }
 
 function offerRound() {
@@ -4537,7 +4698,10 @@ async function roundAction(name, args) {
  el('roundOffer').disabled = true;
  const currentVersion = version;
  try {
-  const {data, error} = await db.rpc(name, args);
+  const honoraryOrder = name === 'offer_round' && !admin && honoraryMembers.has(user.id);
+  const {data, error} = honoraryOrder
+   ? await db.rpc('honorary_bar_order', {...args, p_receiver: null})
+   : await db.rpc(name, args);
   if (currentVersion !== version) return;
   if (error) throw error;
   if (name === 'offer_round') el('roundDialog').close();
