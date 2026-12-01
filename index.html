@@ -383,6 +383,9 @@ nav button.active{
  background:#ffffff09;
 }
 
+#prive .composer input,#prive .composer select{min-width:0;flex:1}
+#prive .composer button{width:auto;border-radius:12px}
+#priveBadge{color:#ff7373;font-size:12px}
 .page{display:none}
 .page.active{display:block}
 
@@ -964,6 +967,28 @@ In attesa della musica del DJ
 
 </section>
 
+<section id="prive" class="page">
+<div class="panel">
+<h3>PRIVÉ</h3>
+<p>Raccogliete insieme 300 crediti per aprire un tavolo con chat riservata e la musica della pista. Fino a 10 persone.</p>
+<button type="button" id="priveCreate">Crea la raccolta</button>
+<p id="priveStatus" role="status"></p>
+<div id="priveRooms"></div>
+<div id="priveDetail" hidden>
+ <h3 id="priveTitle"></h3>
+ <p id="priveProgress"></p>
+ <form id="priveInvite" class="composer"><select id="priveTarget" aria-label="Chi vuoi invitare?" required></select><button>Invita</button></form>
+ <form id="priveFund" class="composer"><input id="priveAmount" type="number" min="1" step="1" placeholder="Crediti" aria-label="Quota in crediti" required><button>Versa quota</button></form>
+ <div id="priveConversation" hidden>
+  <div id="priveMessages" class="chat"></div>
+  <form id="priveSend" class="composer"><input id="priveBody" maxlength="1000" placeholder="Scrivi al tavolo" required><button>Invia</button></form>
+ </div>
+ <button type="button" onclick="showPage('home')">Torna in pista</button>
+ <button type="button" id="priveLeave"></button>
+</div>
+</div>
+</section>
+
 <section id="wallet" class="page">
 
 <div class="panel">
@@ -1026,6 +1051,8 @@ In attesa della musica del DJ
 <button data-page="private" onclick="showPage('private')">
 <span>✉ <small id="pmBadge" hidden style="color:#ff7373;font-size:12px"></small></span>Disco Bar
 </button>
+
+<button data-page="prive" onclick="showPage('prive')"><span>♣ <small id="priveBadge" hidden></small></span>Privé</button>
 
 <button data-page="wallet" onclick="showPage('wallet')">
 <span>◉</span>Crediti
@@ -1271,6 +1298,7 @@ function showPage(id){
 
  window.scrollTo(0,0);
  if(id==='private')refreshPrivate();
+ if(id==='prive')refreshPrive();
  if(id==='wallet')refreshCash();
  if(id==='home')refreshRounds();
 
@@ -2697,7 +2725,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
- resetMissedCalls(); resetBar(); resetPrivate(); updateLastCall(null); el('lastCallDJDialog').close();
+ resetMissedCalls(); resetBar(); resetPrivate(); resetPrive(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
 
@@ -3015,7 +3043,7 @@ function receiveClub(data){
 
  const resumed=!previousRemotePlaying&&data.is_playing;
 
- if(sharedMusic?.is_open!==data.is_open){resetPrivate();refreshPrivate();}
+ if(sharedMusic?.is_open!==data.is_open){resetPrivate();resetPrive();refreshPrivate();refreshPrive();}
  if(!data.is_open)resetChallenge();
  sharedMusic=data;
  if (clubDoorOpen !== data.is_open) {
@@ -3784,6 +3812,155 @@ async function hitChallenge(){if(admin||!challenge||challengeSent)return;const c
 async function finishChallenge(id,v,attempt=0){if(v!==version||!admin||challenge?.id!==id)return;try{const {data,error}=await db.rpc('finish_dj_challenge',{p_challenge:id});if(error)throw error;if(v!==version||challenge?.id!==id)return;el('challengeDJStatus').textContent=data+' partecipanti premiati!';refreshChat(v);}catch(e){if(v!==version||challenge?.id!==id)return;if(attempt<5){challengeFinish=setTimeout(()=>finishChallenge(id,v,attempt+1),700);return;}el('challengeDJStatus').textContent=e.message;}if(v===version&&challenge?.id===id)el('challengeStart').disabled=false;}
 setInterval(()=>{if(user&&!document.hidden)recoverChallenge();},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){challengeClockAt=0;recoverChallenge();}});
+
+/* PRIVÉ */
+let priveRoom=null, priveLoading=false, priveBusy=false, priveGeneration=0;
+
+function resetPrive(){
+ priveGeneration++;
+ priveRoom=null;
+ priveLoading=false;
+ priveBusy=false;
+ el('priveBadge').hidden=true;
+ el('priveRooms').replaceChildren();
+ el('priveMessages').replaceChildren();
+ el('priveDetail').hidden=true;
+ el('priveStatus').textContent='';
+ el('priveBody').value='';
+ el('priveAmount').value='';
+}
+
+async function refreshPrive(){
+ if(!user||!activeUserId||el('club').hidden||priveLoading||priveBusy)return;
+ const generation=priveGeneration;
+ const current=()=>generation===priveGeneration;
+ priveLoading=true;
+ try{
+  const {data:rooms,error}=await db.rpc('club_prive',{p_action:'list'});
+  if(!current())return;
+  if(error)throw error;
+  const pending=rooms.filter(r=>r.state==='pending');
+  el('priveBadge').hidden=!pending.length;
+  el('priveBadge').textContent=pending.length;
+  if(!el('prive').classList.contains('active'))return;
+  el('priveCreate').disabled=!liveSession||rooms.some(r=>r.owner_id===user.id);
+  const list=el('priveRooms');
+  list.replaceChildren();
+  for(const r of rooms){
+   const row=document.createElement('div');
+   row.className='person';
+   const label=document.createElement('span');
+   label.textContent=r.state==='pending' ? r.owner+' ti invita al Privé' : 'Privé di '+r.owner;
+   row.append(label);
+   if(r.state==='pending'){
+    row.append(pmButton('Accetta',()=>priveAction('accept',{p_room:r.id},r.id)),
+     pmButton('Declina',()=>priveAction('decline',{p_room:r.id})));
+   }else if(r.id!==priveRoom){
+    row.append(pmButton('Apri',()=>{
+     priveRoom=r.id;
+     el('priveBody').value='';
+     el('priveMessages').replaceChildren();
+     refreshPrive();
+    }));
+   }
+   list.append(row);
+  }
+  const room=rooms.find(r=>r.id===priveRoom&&r.state==='joined');
+  el('priveDetail').hidden=!room;
+  if(!room){
+   priveRoom=null;
+   el('priveMessages').replaceChildren();
+   return;
+  }
+  const own=room.owner_id===user.id;
+  const open=room.funded===300;
+  el('priveTitle').textContent='Privé di '+room.owner;
+  el('priveProgress').textContent=(open?'Tavolo aperto':room.funded+' / 300 crediti raccolti · La tua quota: '+room.contributed)
+   +' · '+room.members+'/10 persone';
+  el('priveFund').hidden=open;
+  el('priveAmount').max=300-room.funded;
+  el('priveInvite').hidden=!own;
+  if(own){
+   const target=el('priveTarget');
+   const previous=target.value;
+   target.replaceChildren(new Option('Scegli una persona in pista',''));
+   for(const id of onlineIds.filter(id=>id!==user.id))target.add(new Option(pmName(id),id));
+   if(Array.from(target.options).some(option=>option.value===previous))target.value=previous;
+  }
+  el('priveLeave').textContent=own?(open?'Chiudi Privé':'Annulla raccolta'):'Esci dal Privé';
+  el('priveLeave').onclick=()=>{
+   const action=own?'close':'leave';
+   const message=open?(own?'Chiudere il tavolo per tutti?':'Uscire dal tavolo?'):'Confermi? I crediti versati saranno restituiti.';
+   if(confirm(message))priveAction(action,{p_room:room.id});
+  };
+  el('priveConversation').hidden=!open;
+  if(!open)return;
+  const {data:messages,error:messageError}=await db.rpc('club_prive',{p_action:'messages',p_room:room.id});
+  if(!current()||priveRoom!==room.id)return;
+  if(messageError){
+   el('priveMessages').replaceChildren();
+   throw messageError;
+  }
+  const chat=el('priveMessages');
+  const messageIds=messages.map(m=>m.id).join(',');
+  if(chat.dataset.last!==messageIds||chat.childElementCount!==messages.length){
+   chat.dataset.last=messageIds;
+   chat.replaceChildren();
+   for(const m of messages){
+    const row=document.createElement('div');
+    row.className='message';
+    row.textContent=m.username+': '+m.body;
+    if(m.sender_id!==user.id)row.append(pmButton('Segnala',()=>reportPerson(m.sender_id)));
+    chat.append(row);
+   }
+   chat.scrollTop=chat.scrollHeight;
+  }
+ }catch(e){
+  if(current()&&el('prive').classList.contains('active'))el('priveStatus').textContent=e.message;
+ }finally{if(current())priveLoading=false;}
+}
+
+async function priveAction(action,args={},selectRoom=null){
+ if(!user||priveBusy)return false;
+ const generation=priveGeneration;
+ priveBusy=true;
+ el('priveStatus').textContent='';
+ try{
+  const {data,error}=await db.rpc('club_prive',{p_action:action,...args});
+  if(generation!==priveGeneration)return false;
+  if(error)throw error;
+  if(action==='create'||selectRoom!==null)priveRoom=selectRoom??data;
+  if(['fund','leave','close'].includes(action))refreshBar(version);
+  if(action==='invite')el('priveStatus').textContent='Invito inviato.';
+  return true;
+ }catch(e){
+  if(generation===priveGeneration)el('priveStatus').textContent=e.message;
+  return false;
+ }finally{
+  if(generation===priveGeneration){
+   priveBusy=false;
+   refreshPrive();
+  }
+ }
+}
+
+el('priveCreate').onclick=()=>priveAction('create');
+el('priveInvite').onsubmit=async e=>{
+ e.preventDefault();
+ if(await priveAction('invite',{p_room:priveRoom,p_target:el('priveTarget').value}))el('priveTarget').value='';
+};
+el('priveFund').onsubmit=async e=>{
+ e.preventDefault();
+ const amount=el('priveAmount').valueAsNumber;
+ const room=priveRoom;
+ if(confirm('Versare '+amount+' crediti per il Privé?')&&await priveAction('fund',{p_room:room,p_amount:amount}))el('priveAmount').value='';
+};
+el('priveSend').onsubmit=async e=>{
+ e.preventDefault();
+ const input=el('priveBody'),body=input.value;
+ if(await priveAction('send',{p_room:priveRoom,p_body:body})&&input.value===body)input.value='';
+};
+setInterval(()=>{if(!document.hidden)refreshPrive();},4000);
 
 /* MODERAZIONE */
 let modChecking=false;
