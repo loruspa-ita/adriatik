@@ -605,6 +605,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 #missedCallActions[hidden]{display:none}
 #missedCallActions button{width:auto;margin:0;padding:7px 10px}
 </style>
+<link rel="stylesheet" href="/rissa-gabber.css">
 </head>
 
 <body>
@@ -1140,8 +1141,28 @@ Chiudi DJ Control
  <rect x="10" y="11" width="12" height="8" rx="2" fill="#a9d07c"/>
  <path d="M13 8h6m-6 17h6M11 30h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
 </svg>Fai uno squillo</button>
+ <button type="button" id="personRissa">⚡ Rissa Gabber</button>
  <p id="personActionStatus" class="muted" role="status"></p>
  <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
+</dialog>
+<dialog id="rissaDialog" aria-labelledby="rissaTitle">
+ <h3 id="rissaTitle">⚡ Rissa Gabber</h3>
+ <p id="rissaMessage" role="status"></p>
+ <div id="rissaPlay" hidden>
+  <strong id="rissaTimer"></strong>
+  <progress id="rissaProgress" max="8000" aria-label="Tempo rimasto"></progress>
+  <div class="rissa-scores">
+   <div>Tu <strong id="rissaOwnHits">0</strong></div>
+   <div><span id="rissaName"></span><strong id="rissaOtherHits">0</strong></div>
+  </div>
+  <button type="button" id="rissaTap" aria-label="Tocca il faccione" disabled>
+   <img src="/rissa-gabber.svg" alt="" draggable="false">
+  </button>
+  <p id="rissaHint"></p>
+ </div>
+ <button type="button" id="rissaAccept" hidden>Accetta</button>
+ <button type="button" id="rissaDecline" class="secondary" hidden>Rifiuta</button>
+ <button type="button" id="rissaClose" class="secondary" hidden>Chiudi</button>
 </dialog>
 <div id="missedCallToast" hidden><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
  <rect x="5" y="1" width="22" height="46" rx="8" fill="#21345d" stroke="#a4c4fa" stroke-width="2"/>
@@ -1378,7 +1399,7 @@ function renderBar(id){
  const b=document.createElement('button'); b.className='drink'; b.disabled=!liveSession;
  const art=drinks.find(x=>x.name===d.name)?.icon||'';
  b.innerHTML='<div class="art">'+art+'</div><div class="drinkname"></div><div class="price"></div>';
- b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=hasUnlimitedBar()?'GRATIS':'◉ '+d.price+(d.points_price?' / '+d.points_price+' pt':'');
+ b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=hasUnlimitedBar()?'GRATIS':d.price+' crediti';
  b.onclick=()=>chooseGift(d,false,id==='giftBar'); el(id).append(b);
  }
 }
@@ -1406,7 +1427,7 @@ function showPage(id){
 
 const displayedMessages=new Set();
 
-function addMessage(name,text,id,uid){
+function addMessage(name,text,id,uid,rissaAnnouncement){
 
  if(id!==undefined){
  if(displayedMessages.has(id))return;
@@ -1435,7 +1456,15 @@ function addMessage(name,text,id,uid){
 
  content.append(username,document.createTextNode(text));
 
- line.append(avatar,content);
+ if (rissaAnnouncement) {
+  line.classList.add('rissa-announcement');
+  const icon = document.createElement('img');
+  icon.src = '/rissa-gabber.svg';
+  icon.alt = '';
+  line.append(icon, document.createTextNode(text));
+ } else {
+  line.append(avatar,content);
+ }
  if(uid&&user&&uid!==user.id){const b=pmButton('⚑',()=>reportPerson(uid,id));b.title='Segnala al Buttafuori';b.setAttribute('aria-label',b.title);line.append(b);}
  if(admin&&id!==undefined){const b=pmButton('🗑',()=>removeChat(id));b.title='Elimina messaggio';line.append(b);}
 
@@ -2836,6 +2865,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
+ if (typeof resetRissa === 'function') resetRissa();
  resetMissedCalls(); resetBar(); resetPrivate(); resetPrive(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
@@ -3101,7 +3131,7 @@ async function refreshChat(v){
 
  .from('messages')
 
- .select('id,user_id,message,profiles(username)')
+ .select('id,user_id,message,profiles(username),rissa_announcements(message_id)')
 
  .order('id',{ascending:false})
 
@@ -3127,7 +3157,7 @@ async function refreshChat(v){
 
  message.message,
 
- message.id, message.user_id
+ message.id, message.user_id, !!message.rissa_announcements
 
  );
 
@@ -3624,7 +3654,7 @@ async function refreshDrinkProgress(sessionId, uid, v, request) {
 }
 
 function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=hasUnlimitedBar()||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
-function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
+function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (honoraryMembers.has(user.id)&&!admin ? db.rpc('honorary_bar_order',{p_product:g.d.id,p_receiver:receiver,p_quantity:null}) : !hasUnlimitedBar()&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(hasUnlimitedBar()?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
@@ -4135,7 +4165,7 @@ function renderClosedClub() {
   : 'La prossima apertura verrà annunciata qui.';
  if (label.textContent !== text) label.textContent = text;
  if (closed && !wasClosed) {
-  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog']) {
+  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'rissaDialog']) {
    if (el(id).open) el(id).close();
   }
  }
@@ -4839,6 +4869,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 </script>
+<script src="/rissa-gabber.js"></script>
 
 </body>
 </html>

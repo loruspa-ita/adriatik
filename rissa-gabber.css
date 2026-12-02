@@ -1,0 +1,43 @@
+.rissa-announcement {
+ display: grid;
+ justify-items: center;
+ text-align: center;
+ padding: .65rem;
+ color: #ffe73c;
+}
+.rissa-announcement img { width: 3.75rem; }
+#rissaDialog {
+ width: min(94vw, 29rem);
+ max-height: 94dvh;
+ box-sizing: border-box;
+ text-align: center;
+ color: #fff;
+ border: 1px solid #a87bef;
+ background: radial-gradient(ellipse at 50% 30%, #30204c, #100c19 72%);
+}
+#rissaTitle { color: #ffe73c; font-size: clamp(1.55rem, 5vw, 2.45rem); }
+#rissaTimer { font-size: 1.75rem; font-variant-numeric: tabular-nums; }
+#rissaProgress { width: 100%; accent-color: #ffe73c; }
+.rissa-scores { display: flex; gap: .55rem; margin: .55rem 0; }
+.rissa-scores > div {
+ flex: 1;
+ min-width: 0;
+ overflow-wrap: anywhere;
+ border: 1px solid #ad79f6;
+ border-radius: .6rem;
+ padding: .4rem;
+}
+.rissa-scores strong { display: block; font-size: 1.4rem; color: #ffe73c; }
+#rissaTap {
+ display: block;
+ width: min(100%, 16rem, 42dvh);
+ margin: 0 auto;
+ padding: .3rem;
+ border: 0;
+ background: transparent;
+ touch-action: manipulation;
+ filter: drop-shadow(0 0 .45rem #e8c526);
+}
+#rissaTap img { display: block; width: 100%; pointer-events: none; user-select: none; }
+#rissaTap:active:not(:disabled) { transform: scale(.95); }
+#rissaHint { color: #ffe73c; margin: .35rem 0; }
