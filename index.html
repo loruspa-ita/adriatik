@@ -1538,6 +1538,8 @@ let pendingMusic=null;
 let currentMusic=null;
 let sharedMusic=null;
 let masterActive=false;
+let playingQueueItem=null;
+let queueAutoplayPending=false;
 let publishBusy=false;
 let publishAgain=false;
 let loadingMusic=false;
@@ -1639,6 +1641,8 @@ function parseYoutubeLink(value){
 }
 
 function resetMusic(){
+ playingQueueItem=null;
+ queueAutoplayPending=false;
 
  djPlaylist=null;
  djPlaylistDraft=null;
@@ -2028,7 +2032,10 @@ function createYoutubePlayer(music){
  el('trackStatus').textContent='Pronto: avvia la musica';
 
  el('syncStatus').textContent='🎧 Console DJ';
- if(music.type==='video') startScheduledDJMusic();
+ if(music.type==='video'){
+  startQueuedDJMusic();
+  startScheduledDJMusic();
+ }
 
  }else{
 
@@ -2049,6 +2056,7 @@ function createYoutubePlayer(music){
  if(admin){
   initializeDJPlaylist(music, player);
   updateDJPlaylistDuration(player);
+  if(event.data===5) startQueuedDJMusic();
   if(event.data===5||event.data===1) startScheduledDJMusic();
  }
 
@@ -2114,6 +2122,7 @@ function createYoutubePlayer(music){
 
  if(admin&&masterActive&&!loadingMusic&&[0,1,2].includes(event.data)){
 
+ if(event.data===0 && advanceDJQueue(music, player, generation)) return;
  publishPlayback();
 
  }
@@ -2238,11 +2247,11 @@ function openDJ(){
 
 }
 
-async function loadMusic({closePanel = true} = {}){
+async function loadMusic({closePanel = true, queueItem = null, autoplay = false} = {}){
 
  if(!admin||loadingMusic)return;
 
- const value=el('youtubeLink').value.trim();
+ const value=(queueItem?.youtube_url ?? el('youtubeLink').value).trim();
 
  const music=parseYoutubeLink(value);
 
@@ -2329,6 +2338,9 @@ async function loadMusic({closePanel = true} = {}){
  }
 
  sharedMusic=data;
+ playingQueueItem=queueItem;
+ queueAutoplayPending=autoplay;
+ if(queueItem) el('youtubeLink').value=value;
 
  currentMusic=null;
 
@@ -4603,6 +4615,43 @@ let djMusicDurationRequest = 0;
 let djQueueItems = [];
 const djMusicTracks = new Map();
 
+function startQueuedDJMusic() {
+ if (!queueAutoplayPending || loadingMusic || !sharedMusic?.is_open ||
+     playingQueueItem?.youtube_url !== sharedMusic.youtube_url) return;
+ queueAutoplayPending = false;
+ musicCommand('playVideo');
+}
+
+function advanceDJQueue(music, player, generation) {
+ if (!playingQueueItem || !sharedMusic?.is_open || playingQueueItem.youtube_url !== sharedMusic.youtube_url ||
+     currentMusic !== music.type + ':' + music.id) return false;
+ if (music.type === 'playlist') {
+  const count = player.getPlaylist?.()?.length;
+  if (!count || player.getPlaylistIndex?.() !== count - 1) return false;
+ }
+ const currentItem = playingQueueItem;
+ const position = djQueueItems.findIndex(item => item.id === currentItem.id);
+ const nextItem = position >= 0 ? djQueueItems[position + 1] : null;
+ if (!nextItem) return false;
+
+ const advance = async () => {
+  if (generation !== playerGeneration || playingQueueItem !== currentItem ||
+      !admin || !sharedMusic?.is_open || sharedMusic.youtube_url !== currentItem.youtube_url ||
+      loadingMusic || player.getPlayerState() !== 0) return;
+  if (publishBusy) {
+   setTimeout(advance, 150);
+   return;
+  }
+  if (await loadMusic({closePanel: false, queueItem: nextItem, autoplay: true})) {
+   el('djQueueStatus').textContent = 'Passaggio al brano successivo.';
+  } else {
+   void publishPlayback();
+  }
+ };
+ void advance();
+ return true;
+}
+
 function getDJQueueItems(data) {
  let positions = [];
  try {
@@ -4649,8 +4698,7 @@ function renderDJQueue(items, focusPosition) {
   };
   heading.append(number, item.title);
   row.append(heading, pmButton('Pubblica in pista', () => withDJQueue(async () => {
-   el('youtubeLink').value = item.youtube_url;
-   if (!await loadMusic({closePanel: false})) return;
+   if (!await loadMusic({closePanel: false, queueItem: item})) return;
    el('djQueueStatus').textContent = 'Pubblicato in pista.';
   })), pmButton('Rimuovi', () => withDJQueue(async () => {
    const {error} = await db.from('dj_music_queue').delete().eq('id', item.id);
