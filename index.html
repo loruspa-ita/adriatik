@@ -3268,6 +3268,23 @@ function startScheduledDJMusic(){
 async function checkScheduledDJOpening(v){
  const {data,error}=await db.from('club_schedule').select('status').maybeSingle();
  if(error||v!==version||!admin||!sharedMusic?.is_open||data?.status!=='active')return;
+
+ const openingMusic = sharedMusic.youtube_url;
+ const {data: queue, error: queueError} = await db.from('dj_music_queue')
+  .select('id,title,youtube_url').order('id');
+ if(v!==version||!admin||!sharedMusic?.is_open||sharedMusic.youtube_url!==openingMusic)return;
+
+ if(!queueError){
+  djQueueItems=getDJQueueItems(queue);
+  renderDJQueue(djQueueItems);
+  void refreshDJMusicDuration();
+  const firstItem=djQueueItems[0];
+  if(firstItem){
+   if(await loadMusic({closePanel:false,queueItem:firstItem,autoplay:true}))return;
+   if(v!==version||!admin||!sharedMusic?.is_open)return;
+  }
+ }
+
  scheduledDJStart=true;
  startScheduledDJMusic();
 }
