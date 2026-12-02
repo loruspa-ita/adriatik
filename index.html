@@ -640,6 +640,23 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 #missedCallActions button{width:auto;margin:0;padding:7px 10px}
 </style>
 <link rel="stylesheet" href="/rissa-gabber.css">
+<!-- Vercel Web Analytics: aggregate page views on the public domain only. -->
+<script>
+  if (['www.adriatika.it', 'adriatika.it'].includes(location.hostname)) {
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    window.va('beforeSend', function (event) {
+      if (event.type !== 'pageview') return null;
+      const url = new URL(event.url, location.origin);
+      url.search = '';
+      url.hash = '';
+      return { ...event, url: url.href };
+    });
+    const analyticsScript = document.createElement('script');
+    analyticsScript.defer = true;
+    analyticsScript.src = '/_vercel/insights/script.js';
+    document.head.appendChild(analyticsScript);
+  }
+</script>
 </head>
 
 <body>
