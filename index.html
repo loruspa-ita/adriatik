@@ -4763,43 +4763,48 @@ async function refreshDJMusicDuration() {
  const isCurrent = () => currentVersion === version && request === djMusicDurationRequest && admin;
  const duration = el('djQueueDuration');
  const primary = parseYoutubeLink(el('youtubeLink').value);
- const sources = djQueueItems.map(item => parseYoutubeLink(item.youtube_url));
- if (primary && !sources.some(music => music?.type === primary.type && music.id === primary.id)) {
-  sources.unshift(primary);
- }
+ const sources = djQueueItems.length
+  ? djQueueItems.map(item => parseYoutubeLink(item.youtube_url))
+  : primary ? [primary] : [];
+ const label = djQueueItems.length ? 'coda DJ' : 'link principale';
 
  duration.hidden = !sources.length;
  if (!sources.length) return;
- duration.textContent = 'Calcolo della durata totale…';
+ duration.textContent = 'Calcolo della durata…';
+
+ const videoIds = [...new Set(sources.filter(music => music?.type === 'video').map(music => music.id))];
+ const videoDurations = new Map();
+ for (let offset = 0; offset < videoIds.length && isCurrent(); offset += 50) {
+  try {
+   const tracks = await fetchDJMusicTracks({type:'video', id:videoIds.slice(offset, offset + 50).join(',')});
+   for (const track of tracks) videoDurations.set(track.id, track.duration);
+  } catch {}
+ }
 
  let total = 0;
- let remaining = sources.length;
- let missing = false;
+ let measured = 0;
  for (let offset = 0; offset < sources.length && isCurrent(); offset += 6) {
   await Promise.all(sources.slice(offset, offset + 6).map(async music => {
+   if (!music) return;
    let tracks = [];
-   try {
-    if (music) tracks = await fetchDJMusicTracks(music);
-   } catch {}
-   if (!isCurrent()) return;
-
+   if (music.type === 'video') {
+    tracks = [{duration: videoDurations.get(music.id) ?? djVideoDurations.get(music.id)}];
+   } else {
+    try { tracks = await fetchDJMusicTracks(music); } catch {}
+   }
    const known = tracks.filter(track => Number.isFinite(track.duration) && track.duration > 0);
    total += known.reduce((sum, track) => sum + track.duration, 0);
-   missing ||= !tracks.length || known.length < tracks.length;
-   remaining--;
-   if (remaining > 0) {
-    duration.textContent = total > 0
-     ? 'Durata rilevata · ' + formatMusicDuration(total) + ' · calcolo in corso'
-     : 'Calcolo della durata totale…';
-    return;
-   }
-   duration.textContent = !missing
-    ? 'Durata totale musica · ' + formatMusicDuration(total)
-    : total > 0
-     ? 'Durata parziale musica · ' + formatMusicDuration(total) + ' · alcuni video non disponibili'
-     : 'Durata totale musica non disponibile.';
+   if (tracks.length && known.length === tracks.length) measured++;
   }));
  }
+ if (!isCurrent()) return;
+
+ const count = ' (' + measured + '/' + sources.length + ' link letti per intero)';
+ duration.textContent = measured === sources.length
+  ? 'Durata totale ' + label + ' · ' + formatMusicDuration(total) + count
+  : total > 0
+   ? 'Durata parziale ' + label + ' · ' + formatMusicDuration(total) + count
+   : 'Durata ' + label + ' non disponibile' + count;
 }
 
 async function refreshDJQueue(successMessage) {
