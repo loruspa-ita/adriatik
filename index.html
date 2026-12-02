@@ -1399,7 +1399,7 @@ function renderBar(id){
  const b=document.createElement('button'); b.className='drink'; b.disabled=!liveSession;
  const art=drinks.find(x=>x.name===d.name)?.icon||'';
  b.innerHTML='<div class="art">'+art+'</div><div class="drinkname"></div><div class="price"></div>';
- b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=hasUnlimitedBar()?'GRATIS':'◉ '+d.price+(d.points_price?' / '+d.points_price+' pt':'');
+ b.querySelector('.drinkname').textContent=d.name; b.querySelector('.price').textContent=hasUnlimitedBar()?'GRATIS':d.price+' crediti';
  b.onclick=()=>chooseGift(d,false,id==='giftBar'); el(id).append(b);
  }
 }
@@ -3654,7 +3654,7 @@ async function refreshDrinkProgress(sessionId, uid, v, request) {
 }
 
 function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=hasUnlimitedBar()||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
-function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti di prova';}
+function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (honoraryMembers.has(user.id)&&!admin ? db.rpc('honorary_bar_order',{p_product:g.d.id,p_receiver:receiver,p_quantity:null}) : !hasUnlimitedBar()&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(hasUnlimitedBar()?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();}});}
 async function respondGift(g,yes){await barAction(async()=>{const {error}=await db.rpc('respond_gift',{p_gift:g.id,p_accept:yes});if(error)throw error;barMessage(yes?'Drink accettato!':'Regalo rifiutato.');if(yes&&products.find(p=>p.id===g.product_id)?.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi?'))startPink();});}
