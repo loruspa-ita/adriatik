@@ -3199,6 +3199,10 @@ function receiveClub(data){
 
  const justOpened=admin&&sharedMusic?.is_open===false&&data.is_open===true;
  if(!data.is_open) scheduledDJStart=false;
+ if(sharedMusic?.is_open===true&&data.is_open===false){
+  playingQueueItem=null;
+  queueAutoplayPending=false;
+ }
  const oldVideo=sharedMusic?.current_video_id;
 
  const changedVideo=oldVideo!==data.current_video_id;
@@ -4616,14 +4620,14 @@ let djQueueItems = [];
 const djMusicTracks = new Map();
 
 function startQueuedDJMusic() {
- if (!queueAutoplayPending || loadingMusic || !sharedMusic?.is_open ||
-     playingQueueItem?.youtube_url !== sharedMusic.youtube_url) return;
+ if (!queueAutoplayPending || loadingMusic || !playingQueueItem ||
+     playingQueueItem.youtube_url !== sharedMusic?.youtube_url) return;
  queueAutoplayPending = false;
  musicCommand('playVideo');
 }
 
 function advanceDJQueue(music, player, generation) {
- if (!playingQueueItem || !sharedMusic?.is_open || playingQueueItem.youtube_url !== sharedMusic.youtube_url ||
+ if (!playingQueueItem || playingQueueItem.youtube_url !== sharedMusic?.youtube_url ||
      currentMusic !== music.type + ':' + music.id) return false;
  if (music.type === 'playlist') {
   const count = player.getPlaylist?.()?.length;
@@ -4636,7 +4640,7 @@ function advanceDJQueue(music, player, generation) {
 
  const advance = async () => {
   if (generation !== playerGeneration || playingQueueItem !== currentItem ||
-      !admin || !sharedMusic?.is_open || sharedMusic.youtube_url !== currentItem.youtube_url ||
+      !admin || sharedMusic?.youtube_url !== currentItem.youtube_url ||
       loadingMusic || player.getPlayerState() !== 0) return;
   if (publishBusy) {
    setTimeout(advance, 150);
