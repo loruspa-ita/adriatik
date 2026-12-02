@@ -605,6 +605,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 #missedCallActions[hidden]{display:none}
 #missedCallActions button{width:auto;margin:0;padding:7px 10px}
 </style>
+<link rel="stylesheet" href="/rissa-gabber.css">
 </head>
 
 <body>
@@ -1140,8 +1141,28 @@ Chiudi DJ Control
  <rect x="10" y="11" width="12" height="8" rx="2" fill="#a9d07c"/>
  <path d="M13 8h6m-6 17h6M11 30h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
 </svg>Fai uno squillo</button>
+ <button type="button" id="personRissa">⚡ Rissa Gabber</button>
  <p id="personActionStatus" class="muted" role="status"></p>
  <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
+</dialog>
+<dialog id="rissaDialog" aria-labelledby="rissaTitle">
+ <h3 id="rissaTitle">⚡ Rissa Gabber</h3>
+ <p id="rissaMessage" role="status"></p>
+ <div id="rissaPlay" hidden>
+  <strong id="rissaTimer"></strong>
+  <progress id="rissaProgress" max="8000" aria-label="Tempo rimasto"></progress>
+  <div class="rissa-scores">
+   <div>Tu <strong id="rissaOwnHits">0</strong></div>
+   <div><span id="rissaName"></span><strong id="rissaOtherHits">0</strong></div>
+  </div>
+  <button type="button" id="rissaTap" aria-label="Tocca il faccione" disabled>
+   <img src="/rissa-gabber.svg" alt="" draggable="false">
+  </button>
+  <p id="rissaHint"></p>
+ </div>
+ <button type="button" id="rissaAccept" hidden>Accetta</button>
+ <button type="button" id="rissaDecline" class="secondary" hidden>Rifiuta</button>
+ <button type="button" id="rissaClose" class="secondary" hidden>Chiudi</button>
 </dialog>
 <div id="missedCallToast" hidden><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
  <rect x="5" y="1" width="22" height="46" rx="8" fill="#21345d" stroke="#a4c4fa" stroke-width="2"/>
@@ -1406,7 +1427,7 @@ function showPage(id){
 
 const displayedMessages=new Set();
 
-function addMessage(name,text,id,uid){
+function addMessage(name,text,id,uid,rissaAnnouncement){
 
  if(id!==undefined){
  if(displayedMessages.has(id))return;
@@ -1435,7 +1456,15 @@ function addMessage(name,text,id,uid){
 
  content.append(username,document.createTextNode(text));
 
- line.append(avatar,content);
+ if (rissaAnnouncement) {
+  line.classList.add('rissa-announcement');
+  const icon = document.createElement('img');
+  icon.src = '/rissa-gabber.svg';
+  icon.alt = '';
+  line.append(icon, document.createTextNode(text));
+ } else {
+  line.append(avatar,content);
+ }
  if(uid&&user&&uid!==user.id){const b=pmButton('⚑',()=>reportPerson(uid,id));b.title='Segnala al Buttafuori';b.setAttribute('aria-label',b.title);line.append(b);}
  if(admin&&id!==undefined){const b=pmButton('🗑',()=>removeChat(id));b.title='Elimina messaggio';line.append(b);}
 
@@ -2836,6 +2865,7 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
+ if (typeof resetRissa === 'function') resetRissa();
  resetMissedCalls(); resetBar(); resetPrivate(); resetPrive(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
@@ -3101,7 +3131,7 @@ async function refreshChat(v){
 
  .from('messages')
 
- .select('id,user_id,message,profiles(username)')
+ .select('id,user_id,message,profiles(username),rissa_announcements(message_id)')
 
  .order('id',{ascending:false})
 
@@ -3127,7 +3157,7 @@ async function refreshChat(v){
 
  message.message,
 
- message.id, message.user_id
+ message.id, message.user_id, !!message.rissa_announcements
 
  );
 
@@ -4135,7 +4165,7 @@ function renderClosedClub() {
   : 'La prossima apertura verrà annunciata qui.';
  if (label.textContent !== text) label.textContent = text;
  if (closed && !wasClosed) {
-  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog']) {
+  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'rissaDialog']) {
    if (el(id).open) el(id).close();
   }
  }
@@ -4839,6 +4869,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 </script>
+<script src="/rissa-gabber.js"></script>
 
 </body>
 </html>
