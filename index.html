@@ -238,19 +238,6 @@ input[type=checkbox]{width:auto}
  overflow-wrap:anywhere;
 }
 
-.equalizer{
- display:flex;
- align-items:flex-end;
- gap:3px;
- height:30px;
-}
-
-.equalizer i{
- width:4px;
- border-radius:2px;
- background:linear-gradient(var(--pink),#8d54dc);
-}
-
 .chat{
  height:clamp(170px,26dvh,270px);
  overflow-y:auto;
@@ -462,41 +449,6 @@ dialog button{
  font-size:11px;
 }
 
-#youtubeBox{
- position:relative;
- width:calc(100% - 20px);
- max-width:360px;
- margin:10px auto;
- overflow:hidden;
- border-radius:14px;
- border:1px solid #a87fc54d;
- background:#12091e;
-}
-
-#youtubePlayer{
- display:block;
- width:100%;
- height:205px;
- min-height:200px;
- border:0;
-}
-
-.audioControls{
- padding:12px;
- text-align:center;
-}
-
-#activateAudio{
- width:100%;
- margin-top:10px;
- background:linear-gradient(130deg,#d13ba9,#7431ae);
-}
-
-#syncStatus{
- font-size:12px;
- color:#80e7a5;
-}
-
 #pointsBox{
  text-align:center;
  padding:15px;
@@ -604,28 +556,32 @@ body:has(#effect.on) nav{
 select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} 
 #pmPopup{position:fixed;inset:0;z-index:10000;background:#080410bb;display:grid;place-items:center;padding:20px}#pmPopup[hidden],#pmToast[hidden]{display:none!important}#pmPopupCard{width:min(100%,360px);box-sizing:border-box;background:#241332;border:1px solid #e879f9;border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 35px #d946ef66}#pmPopupCard button{display:block;width:100%;margin:9px 0;padding:12px;border-radius:12px}#pmAccept{background:#087f70;color:white}#pmReject{background:#702344;color:white}#pmToast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(90%,420px);z-index:9999;background:#29143d;color:white;border:1px solid #e879f9;border-radius:14px;padding:14px;box-shadow:0 0 20px #d946ef66;text-align:center}
 
-/* 4.5.2: player permanente e chat in primo piano */
-#liveLayout{display:grid;grid-template-columns:minmax(200px, 2fr) minmax(0,3fr);gap:8px;margin:8px 10px;align-items:start}
-#liveMusic,#pistaChat{min-width:0}
-#liveMusic .panel,#pistaChat{margin:0;padding:9px}
-#liveMusic .player{gap:7px}
+/* Pista: barra musicale, chat e drink a tutta larghezza */
+#liveLayout{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 10px}
+#liveMusic,#pistaChat{min-width:0;margin:0;padding:10px}
+#liveMusic .player{gap:8px}
 #liveMusic .vinyl{width:30px;height:30px}
-#liveMusic .equalizer{display:none}
-#liveMusic #youtubeBox{width:100%;max-width:none;margin:7px 0 0;border:0;border-radius:8px}
-#liveMusic .audioControls{padding:7px}
-#pistaChat #chat{height:clamp(200px,35dvh,310px)}
-#pistaChat .composer{gap:4px}
-#pistaChat .composer input{padding:9px 6px}
-#pistaChat .composer button{width:34px;padding:7px}
-#pistaChat .avatar{width:20px;height:20px;font-size:10px}
-#liveLayout.musicOnly{grid-template-columns:minmax(0,1fr)}
-#liveLayout.musicOnly #youtubeBox{max-width:360px;margin:7px auto}
-@media(max-width:439px){
- #liveLayout{grid-template-columns:minmax(0,1fr)}
- #pistaChat{grid-row:1}
- #liveMusic #youtubeBox{max-width:360px;margin:7px auto}
- #pistaChat #chat{height:clamp(150px,27dvh,230px)}
-}
+#liveMusic .track{font-size:.9375rem}
+#trackTitle{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#youtubeBox{display:contents}
+#youtubeBox[hidden]{display:none}
+#musicVideo{margin-top:8px}
+#musicVideo summary{width:fit-content;margin-left:auto;font-size:.875rem;cursor:pointer}
+#youtubePlayer{display:block;width:min(100%,360px);height:205px;margin:8px auto 0;border:0;border-radius:8px}
+#liveMusic .audioControls{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 0 0;text-align:left}
+#syncStatus,#trackStatus{font-size:.8125rem}
+#syncStatus{color:#80e7a5}
+#activateAudio{padding:8px 10px;min-height:40px;background:linear-gradient(130deg,#d13ba9,#7431ae)}
+#pistaChat h3{font-size:.875rem}
+#pistaChat #chat{height:clamp(240px,48dvh,580px);font-size:clamp(1.0625rem,2.4vw,1.1875rem)}
+#pistaChat .avatar{width:30px;height:30px;font-size:.875rem}
+#pistaChat .message>div{min-width:0}
+#pistaChat .composer input{flex:1;padding:10px}
+#pistaChat .composer button{width:44px;padding:8px;font-size:1.125rem}
+.app:has(#club:not([hidden])),.app:has(#club:not([hidden])) nav{max-width:900px}
+.app:has(#club:not([hidden])) header{min-height:0}
+.app:has(#club:not([hidden])) .official-logo{width:clamp(170px,35vw,230px);margin:auto}
+#home .drinkname{font-size:.8125rem}
 @media(max-width:540px){
  header{height:112px}
  .brand{padding-top:10px}
@@ -844,48 +800,25 @@ Confermo di avere almeno 18 anni.
  <button type="button" onclick="el('lastCallDialog').showModal()">Apri l’avviso di chiusura</button>
 </div>
 
-<div id="liveLayout"><div id="liveMusic">
-<div class="panel player">
-
-<div class="vinyl"></div>
-
-<div class="track">
-
-<strong id="trackTitle">Dance anni '90</strong>
-
-<div class="muted" id="trackStatus">In attesa del DJ</div>
-
-</div>
-
-<div class="equalizer">
-<i style="height:10px"></i>
-<i style="height:19px"></i>
-<i style="height:13px"></i>
-<i style="height:28px"></i>
-<i style="height:22px"></i>
-<i style="height:15px"></i>
-</div>
-
-</div>
-
-<div id="youtubeBox" hidden>
-
-<div id="youtubePlayer"></div>
-
-<div class="audioControls">
-
-<div id="syncStatus">
-In attesa della musica del DJ
-</div>
-
-<button id="activateAudio" onclick="activateAudio()" hidden>
-🔊 ATTIVA AUDIO
-</button>
-
-</div>
-
-</div>
-
+<div id="liveLayout">
+<div class="panel" id="liveMusic">
+ <div class="player">
+  <div class="vinyl" aria-hidden="true"></div>
+  <div class="track">
+   <strong id="trackTitle">Dance anni '90</strong>
+   <div class="muted" id="trackStatus">In attesa del DJ</div>
+  </div>
+ </div>
+ <div id="youtubeBox" hidden>
+  <div class="audioControls">
+   <div id="syncStatus">In attesa della musica del DJ</div>
+   <button id="activateAudio" onclick="activateAudio()" hidden>🔊 ATTIVA AUDIO</button>
+  </div>
+  <details id="musicVideo">
+   <summary>Video YouTube</summary>
+   <div id="youtubePlayer"></div>
+  </details>
+ </div>
 </div>
 <div class="panel" id="pistaChat">
 
@@ -907,6 +840,16 @@ In attesa della musica del DJ
 </div>
 <div class="panel" id="incoming" hidden></div><p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
 
+<div class="panel">
+
+<h3>VIRTUAL BAR</h3>
+
+<div class="bar" id="bar"></div>
+
+<p class="muted">Tocca un drink per acquistarlo o offrirlo.</p>
+
+</div>
+
 <div class="panel free" id="freePanel">
 
 <span class="shotIcon shotIconLarge" data-chupito-icon></span>
@@ -920,16 +863,6 @@ In attesa della musica del DJ
 </div>
 
 <button id="freeButton" disabled onclick="chooseGift(null,true)">Offri</button>
-
-</div>
-
-<div class="panel">
-
-<h3>VIRTUAL BAR</h3>
-
-<div class="bar" id="bar"></div>
-
-<p class="muted">Tocca un drink per acquistarlo o offrirlo.</p>
 
 </div>
 
@@ -1452,7 +1385,6 @@ function renderBar(id){
 }
 
 function showPage(id){
- el('liveLayout').classList.toggle('musicOnly',id!=='home');
  el('pistaChat').hidden=id!=='home';
 
  document.querySelectorAll('.page').forEach(p=>{
@@ -2022,7 +1954,7 @@ function createYoutubePlayer(music){
 
  container.id='youtubePlayer';
 
- el('youtubeBox').prepend(container);
+ el('musicVideo').append(container);
 
  const settings={
 
