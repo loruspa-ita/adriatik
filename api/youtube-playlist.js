@@ -20,14 +20,17 @@ module.exports = async function handler(req, res) {
  if (req.method !== 'GET') return res.status(405).end();
  const {id, type = 'playlist'} = req.query;
  if (!['playlist', 'video'].includes(type)) return res.status(400).end();
- if (typeof id !== 'string' || !/^[\w-]{2,100}$/.test(id)) return res.status(400).end();
+ if (typeof id !== 'string') return res.status(400).end();
+ const videoIds = type === 'video' ? id.split(',') : [];
+ if (type === 'video'
+  ? videoIds.length > 50 || !videoIds.every(value => /^[\w-]{11}$/.test(value))
+  : !/^[\w-]{2,100}$/.test(id)) return res.status(400).end();
  const key = process.env.YOUTUBE_API_KEY;
  if (!key) return res.status(503).json({error: 'YouTube metadata is not configured'});
  try {
   const tracks = [];
   if (type === 'video') {
-   if (!/^[\w-]{11}$/.test(id)) return res.status(400).end();
-   tracks.push({id});
+   tracks.push(...videoIds.map(id => ({id})));
   } else {
    let pageToken;
    do {
