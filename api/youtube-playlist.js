@@ -4,7 +4,13 @@ async function youtube(resource, params, key) {
  const url = new URL(API + '/' + resource);
  url.search = new URLSearchParams({...params, key});
  const response = await fetch(url, {signal: AbortSignal.timeout(6000)});
- if (!response.ok) throw new Error('YouTube API HTTP ' + response.status);
+ if (!response.ok) {
+  const body = await response.json().catch(() => null);
+  const reason = body?.error?.details?.find(detail => typeof detail.reason === 'string')?.reason ??
+   body?.error?.errors?.[0]?.reason;
+  const code = typeof reason === 'string' && /^[a-zA-Z0-9_]{1,80}$/.test(reason) ? ' (' + reason + ')' : '';
+  throw new Error('YouTube API HTTP ' + response.status + code);
+ }
  return response.json();
 }
 
@@ -14,20 +20,6 @@ function durationInSeconds(value) {
  const [, days, hours, minutes, seconds] = match;
  return Number(days || 0) * 86400 + Number(hours || 0) * 3600 +
   Number(minutes || 0) * 60 + Number(seconds || 0);
-}
-
-async function readPublicVideoDuration(id) {
- try {
-  const url = new URL('https://www.youtube.com/watch');
-  url.searchParams.set('v', id);
-  const response = await fetch(url, {signal: AbortSignal.timeout(4500)});
-  if (!response.ok) return null;
-  const html = await response.text();
-  const details = /"videoDetails"\s*:\s*\{\s*"videoId"\s*:\s*"([\w-]{11})"\s*,\s*"title"\s*:\s*"(?:[^"\\]|\\.)*"\s*,\s*"lengthSeconds"\s*:\s*"(\d+)"/.exec(html);
-  return details?.[1] === id ? Number(details[2]) || null : null;
- } catch {
-  return null;
- }
 }
 
 module.exports = async function handler(req, res) {
@@ -75,10 +67,6 @@ module.exports = async function handler(req, res) {
   return res.json({tracks: tracks.map(track => ({...track, duration: durations.get(track.id) ?? null}))});
  } catch (error) {
   console.warn('YouTube metadata lookup failed:', error.message);
-  if (type === 'video' && videoIds.length <= 6) {
-   const tracks = await Promise.all(videoIds.map(async id => ({id, duration: await readPublicVideoDuration(id)})));
-   if (tracks.some(track => track.duration !== null)) return res.json({tracks});
-  }
   return res.status(502).json({error: 'YouTube metadata unavailable'});
  }
 };
