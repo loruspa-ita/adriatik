@@ -592,8 +592,41 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 header{height:auto;min-height:165px;background:#10091c}
 header .landscape{display:none}
 header .brand{padding:0 0 10px}
-header .official-logo{width:100%;aspect-ratio:1170 / 600;overflow:hidden}
+header .official-logo{width:100%;aspect-ratio:1170 / 600;overflow:hidden;position:relative}
 header .official-logo img{display:block;width:100%;height:auto}
+html.club-open .official-logo::before,
+html.club-open .official-logo::after{
+ content:"";
+ position:absolute;
+ top:11%;
+ width:27%;
+ height:125%;
+ pointer-events:none;
+ transform-origin:50% 0;
+ mix-blend-mode:screen;
+ animation:club-light-sweep 3s ease-in-out infinite alternate;
+}
+html.club-open .official-logo::before{
+ left:-6%;
+ background:linear-gradient(180deg,#34dcffab,transparent 83%);
+ clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);
+}
+html.club-open .official-logo::after{
+ right:-6%;
+ top:7%;
+ background:linear-gradient(180deg,#ff4acfc2,transparent 83%);
+ clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);
+ animation-duration:2.6s;
+ animation-direction:alternate-reverse;
+}
+@keyframes club-light-sweep{
+ from{transform:rotate(-25deg);opacity:.62}
+ to{transform:rotate(25deg);opacity:.92}
+}
+@media(prefers-reduced-motion:reduce){
+ html.club-open .official-logo::before,
+ html.club-open .official-logo::after{animation:none}
+}
 header .tagline{margin-top:0}
 </style>
 <style>
@@ -4225,6 +4258,7 @@ function renderClosedClub() {
  const root = document.documentElement;
  const wasClosed = root.classList.contains('club-closed');
  root.classList.toggle('club-closed', closed);
+ root.classList.toggle('club-open', clubDoorOpen === true);
  root.classList.toggle('show-closed-auth', !!showAuth);
  el('closedClub').hidden = !closed;
  el('closedClubAccess').hidden = !!(user || showAuth);
