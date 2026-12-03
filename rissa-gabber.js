@@ -34,7 +34,7 @@ async function playRissaIntro(match) {
   const gain = pmAudio.createGain();
   source.buffer = buffer;
   source.playbackRate.value = Math.max(1, buffer.duration / remaining);
-  gain.gain.value = 0.43;
+  gain.gain.value = 0.85;
   source.connect(gain);
   gain.connect(pmAudio.destination);
   source.onended = () => {
