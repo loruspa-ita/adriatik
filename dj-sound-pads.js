@@ -46,13 +46,13 @@ async function playFloorSound(event, preview = false) {
  const buffer = await loadFloorSound(event.effect);
  if (!buffer || (!preview && Date.now() - started > 1200) || !fresh()) return false;
  try {
-  const volume = !preview && playerReady && youtubePlayer ? youtubePlayer.getVolume() / 100 : 1;
-  if (!volume || (!preview && playerReady && youtubePlayer?.isMuted())) return false;
+  if (!preview && playerReady && youtubePlayer &&
+      (!youtubePlayer.getVolume() || youtubePlayer.isMuted())) return false;
   floorSoundSource?.stop();
   const source = pmAudio.createBufferSource();
   const gain = pmAudio.createGain();
   source.buffer = buffer;
-  gain.gain.value = 0.43 * volume;
+  gain.gain.value = 0.70 * mixClubEffect(source, preview);
   source.connect(gain);
   gain.connect(pmAudio.destination);
   floorSoundSource = source;

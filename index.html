@@ -1617,6 +1617,32 @@ function addMessage(name,text,id,uid,rissaAnnouncement){
 
 }
 
+/* CLUB SOUND EFFECTS */
+let musicDuck;
+
+function mixClubEffect(source, preview = false) {
+ if (preview || !playerReady || !youtubePlayer) return 1;
+ const player = youtubePlayer;
+ const volume = player.getVolume();
+ if (!volume || player.isMuted()) return 0;
+
+ if (musicDuck?.player !== player || musicDuck.lowered !== volume) {
+  musicDuck = {player, volume, lowered: Math.round(volume * 0.6), active: 0};
+  player.setVolume(musicDuck.lowered);
+ }
+ const mix = musicDuck;
+ mix.active++;
+ source.addEventListener('ended', () => {
+  mix.active--;
+  if (mix.active || musicDuck !== mix) return;
+  musicDuck = null;
+  if (youtubePlayer === player && playerReady && player.getVolume() === mix.lowered) {
+   player.setVolume(mix.volume);
+  }
+ }, {once: true});
+ return mix.volume / 100;
+}
+
 /* PINK BUNNY */
 
 let effectTimer;
@@ -1645,7 +1671,7 @@ async function playPinkAudio(timer){
   const source=pmAudio.createBufferSource();
   const gain=pmAudio.createGain();
   source.buffer=buffer;
-  gain.gain.value=0.43;
+  gain.gain.value=0.70*mixClubEffect(source);
   source.connect(gain);
   gain.connect(pmAudio.destination);
   source.onended=()=>{
@@ -5316,8 +5342,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 </script>
-<script src="/rissa-gabber.js?v=2"></script>
-<script src="/dj-sound-pads.js?v=6"></script>
+<script src="/rissa-gabber.js?v=3"></script>
+<script src="/dj-sound-pads.js?v=7"></script>
 
 </body>
 </html>
