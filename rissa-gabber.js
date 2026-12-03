@@ -5,6 +5,49 @@ let rissaClock = 0;
 let rissaOffset = 0;
 let rissaDismissed = null;
 let rissaLastTap = 0;
+let rissaIntroBuffer;
+let rissaIntroSource;
+let rissaIntroMatch;
+
+function loadRissaIntro() {
+ if (!rissaIntroBuffer) {
+  rissaIntroBuffer = fetch('/dj-sounds/rissa.mp3?v=2').then(response => {
+   if (!response.ok) throw new Error('Audio Rissa non disponibile.');
+   return response.arrayBuffer();
+  }).then(data => pmAudio.decodeAudioData(data)).catch(() => {
+   rissaIntroBuffer = null;
+   return null;
+  });
+ }
+ return rissaIntroBuffer;
+}
+
+async function playRissaIntro(match) {
+ if (rissaIntroMatch === match.id || pmAudio?.state !== 'running') return;
+ rissaIntroMatch = match.id;
+ const buffer = await loadRissaIntro();
+ if (!buffer || rissaMatch?.id !== match.id || rissaMatch.status !== 'active') return;
+ const remaining = (rissaTime(rissaMatch) - 8000) / 1000;
+ if (remaining < 0.6) return;
+ try {
+  const source = pmAudio.createBufferSource();
+  const gain = pmAudio.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = Math.max(1, buffer.duration / remaining);
+  gain.gain.value = 0.43;
+  source.connect(gain);
+  gain.connect(pmAudio.destination);
+  source.onended = () => {
+   source.disconnect();
+   gain.disconnect();
+   if (rissaIntroSource === source) rissaIntroSource = null;
+  };
+  source.start();
+  rissaIntroSource = source;
+ } catch (error) {
+  console.warn('Riproduzione audio Rissa non riuscita.', error);
+ }
+}
 
 function resetRissa() {
  clearTimeout(rissaPoll);
@@ -12,6 +55,9 @@ function resetRissa() {
  rissaPoll = setTimeout(pollRissa, 1500);
  rissaClock = 0;
  rissaMatch = null;
+ rissaIntroMatch = null;
+ rissaIntroSource?.stop();
+ rissaIntroSource = null;
  rissaDismissed = null;
  rissaBusy = null;
  el('rissaDialog').close();
@@ -70,7 +116,9 @@ function renderRissa(match, requestStarted) {
   ? (mine ? 'Aspettiamo che ' + match.opponent + ' accetti.' : match.opponent + ' ti sfida. Ci stai?')
   : result ? (myHits === otherHits ? 'Parità!' : myHits > otherHits ? 'Hai vinto! +25 punti pista' : match.opponent + ' ha vinto!') : '';
 
+ if (pending && pmAudio) void loadRissaIntro();
  if (active) {
+  void playRissaIntro(match);
   drawRissaClock();
   rissaClock = setInterval(drawRissaClock, 50);
  } else if (result) {
@@ -121,7 +169,7 @@ async function rissaAction(action = 'status', receiver = null) {
  } finally {
   if (version === currentVersion) {
    rissaBusy = null;
-   rissaPoll = setTimeout(pollRissa, rissaMatch?.status === 'active' ? 350 : 1500);
+   rissaPoll = setTimeout(pollRissa, ['pending', 'active'].includes(rissaMatch?.status) ? 350 : 1500);
   }
  }
 }
