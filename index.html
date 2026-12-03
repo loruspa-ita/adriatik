@@ -428,6 +428,27 @@ dialog button{
  border:1px solid #ffffff40;
 }
 
+#djPanel{box-sizing:border-box;width:min(96vw, 72rem);max-width:none;max-height:92dvh}
+#djPanel .dj-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#djPanel .dj-heading h3{margin:0}
+#djPanel .dj-heading button{width:auto;margin:0}
+.dj-layout{display:grid;gap:14px}
+.dj-column{display:grid;align-content:start;gap:14px;min-width:0}
+.dj-section{min-width:0;padding:14px;border:1px solid #ffffff26;border-radius:12px;background:#1f122d}
+.dj-section h4{margin:0 0 10px;color:var(--gold)}
+.dj-pad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#djPanel .dj-pad-grid button{margin:0;min-height:44px;background:#572475;color:#fff;border:1px solid #bb75df}
+#djPanel .dj-pad-grid button:active{background:#71358d}
+#djSoundStatus{margin:8px 0 0}
+#djPanel #djQueue{max-height:42dvh;overflow:auto}
+@media(min-width:800px){
+ .dj-layout{grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr)}
+}
+@media(max-width:480px){
+ #djPanel{padding:10px}
+ #djPanel .djControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 #djPanel input{margin:10px 0}
 #queueLink{display:block;width:100%;margin:10px 0;box-sizing:border-box}
 
@@ -1077,14 +1098,33 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
-<dialog id="djPanel">
+<dialog id="djPanel" aria-labelledby="djPanelTitle">
+<header class="dj-heading">
+ <h3 id="djPanelTitle">🎧 DJ Master Control</h3>
+ <button type="button" class="secondary" onclick="el('djPanel').close()">Chiudi</button>
+</header>
+<div class="dj-layout">
+<div class="dj-column">
+<section class="dj-section">
+<h4>Riproduzione</h4>
+<div class="djControls">
 
-<h3>🎧 DJ MASTER CONTROL</h3>
+<button onclick="musicCommand('previousVideo')">⏮ Prec.</button>
 
-<p class="muted">
-La tua riproduzione determina la musica condivisa della pista.
-</p>
+<button onclick="musicCommand('playVideo')">▶ Play</button>
 
+<button onclick="musicCommand('pauseVideo')">⏸ Pausa</button>
+
+<button onclick="musicCommand('nextVideo')">⏭ Succ.</button>
+
+</div>
+
+<button onclick="publishPlayback()">🔄 Aggiorna sincronizzazione</button>
+
+<p id="djStatus" class="muted"></p>
+</section>
+<section class="dj-section">
+<h4>Playlist e coda</h4>
 <label for="youtubeLink">Link YouTube o playlist</label>
 
 <input id="youtubeLink" placeholder="Incolla il link di YouTube" oninput="onDJPlaylistLinkInput()">
@@ -1115,28 +1155,29 @@ La tua riproduzione determina la musica condivisa della pista.
  <button type="button" id="djAudioMeasure" onclick="measureDJAudioLinks()">Calcola durata totale</button>
  <p id="djAudioDuration" class="muted" role="status"></p>
 </details>
-
-
-
-<div class="djControls">
-
-<button onclick="musicCommand('previousVideo')">⏮ Prec.</button>
-
-<button onclick="musicCommand('playVideo')">▶ Play</button>
-
-<button onclick="musicCommand('pauseVideo')">⏸ Pausa</button>
-
-<button onclick="musicCommand('nextVideo')">⏭ Succ.</button>
-
+</section>
 </div>
+<div class="dj-column">
+<section class="dj-section">
+<h4>Effetti in pista</h4>
+<div class="dj-pad-grid" id="djSoundPads">
+ <button type="button" data-sound="sirena">🚨 Sirena anni ’90</button>
+ <button type="button" data-sound="adriatika">🎙 DJ Adriatika</button>
+ <button type="button" data-sound="su-le-mani">🙌 Su le mani!</button>
+ <button type="button" data-sound="rave">🎹 Rave stab</button>
+ <button type="button" data-sound="rissa">🔔 Rissa Gabber</button>
+</div>
+<p id="djSoundStatus" class="muted" role="status">Premi un pad per lanciare il suono in pista.</p>
+</section>
+<section class="dj-section">
+<h4>Animazione della pista</h4>
+<button id="challengeStart" onclick="launchChallenge()">🙌 SU LE MANI!</button>
 
-<button onclick="publishPlayback()">🔄 Aggiorna sincronizzazione</button>
-
-<p id="djStatus" class="muted"></p>
-
-<hr style="border:0;border-top:1px solid #ffffff22">
-
-<h3>GESTIONE SERATA</h3><button onclick="openClub()">🟢 Apri discoteca</button><button onclick="showLastCallDJ()">🔴 Chiudi discoteca</button>
+<p id="challengeDJStatus" class="muted">10 Punti Pista • 2 secondi</p>
+</section>
+<section class="dj-section">
+<h4>Gestione serata</h4>
+<button onclick="openClub()">🟢 Apri discoteca</button><button onclick="showLastCallDJ()">🔴 Chiudi discoteca</button>
 <button type="button" class="secondary" id="closeClubNow" onclick="closeClubImmediately()">⏹ Chiusura immediata</button>
 <details>
  <summary>Apertura e chiusura programmate</summary>
@@ -1152,7 +1193,10 @@ La tua riproduzione determina la musica condivisa della pista.
  <button id="cancelClubSchedule" type="button" class="secondary" hidden>Annulla programmazione</button>
  <p id="clubScheduleStatus" class="muted" role="status"></p>
 </details>
-<h3 style="margin-top:15px">OFFRI CREDITI</h3><select id="creditUser" aria-label="Destinatario dei crediti"></select><input id="creditAmount" aria-label="Crediti per persona" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><details id="honoraryDJ" ontoggle="if(this.open) refreshHonoraryInvites()">
+</section>
+<section class="dj-section">
+<h4>Offri crediti</h4>
+<select id="creditUser" aria-label="Destinatario dei crediti"></select><input id="creditAmount" aria-label="Crediti per persona" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><details id="honoraryDJ" ontoggle="if(this.open) refreshHonoraryInvites()">
  <summary>Membri onorari</summary>
  <form id="honoraryInviteForm">
   <label for="honoraryEmail">Email del destinatario</label>
@@ -1169,21 +1213,16 @@ La tua riproduzione determina la musica condivisa della pista.
  <p id="honoraryDJStatus" class="muted" role="status"></p>
  <div id="honoraryInviteList"></div>
 </details>
-<h3>ANIMAZIONE DELLA PISTA</h3>
-
-<button id="challengeStart" onclick="launchChallenge()">🙌 SU LE MANI!</button>
-
-<p id="challengeDJStatus" class="muted">10 Punti Pista • 2 secondi</p>
-
+</section>
+<section class="dj-section">
+<h4>Amministrazione</h4>
 <button onclick="openDJStats()">📊 STATISTICHE UTENTI</button>
 <button onclick="openCashAdmin()">💶 INCASSI DJ</button>
 <button id="moderationToggle" onclick="openModeration()">🛡️ BUTTAFUORI</button>
 <button onclick="testPink()">🐰 Test effetto Pink Bunny</button>
-
-<button class="secondary" onclick="document.getElementById('djPanel').close()">
-Chiudi DJ Control
-</button>
-
+</section>
+</div>
+</div>
 </dialog>
 
 <dialog id="honoraryCodeDialog" aria-label="Riscatta un codice">
@@ -2584,6 +2623,8 @@ function expectedPosition(){
 
 function activateAudio(){
 
+ void prepareFloorSounds();
+
  if(!playerReady||!youtubePlayer)return;
 
  audioBlocked=false;
@@ -3133,6 +3174,9 @@ async function enter(session,force=false){
   refreshClub(v);
  });
  for(const table of ['private_requests','private_messages']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshPrivate());
+ activeChannel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'dj_sound_pad'},payload=>{
+  if(v===version) playFloorSound(payload.new);
+ });
  activeChannel.on('postgres_changes',{event:'INSERT',schema:'public',table:'dj_challenges'},payload=>{if(v===version){if(challengeClockAt)showChallenge(payload.new);else recoverChallenge();}});
  activeChannel.on('postgres_changes',{
   event:'INSERT',schema:'public',table:'club_missed_calls',filter:'receiver_id=eq.'+user.id
@@ -5104,6 +5148,7 @@ document.addEventListener('visibilitychange', () => {
 
 </script>
 <script src="/rissa-gabber.js"></script>
+<script src="/dj-sound-pads.js"></script>
 
 </body>
 </html>
