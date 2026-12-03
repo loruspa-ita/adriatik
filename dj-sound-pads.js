@@ -5,7 +5,8 @@ let floorSoundSource = null;
 
 function loadFloorSound(effect) {
  if (!floorSoundBuffers.has(effect)) {
-  const buffer = fetch('/dj-sounds/' + effect + '.mp3').then(response => {
+  const audioUrl = '/dj-sounds/' + effect + '.mp3' + (effect === 'sirena' ? '?v=2' : '');
+  const buffer = fetch(audioUrl).then(response => {
    if (!response.ok) throw new Error('Audio non disponibile.');
    return response.arrayBuffer();
   }).then(data => pmAudio.decodeAudioData(data)).catch(() => {
