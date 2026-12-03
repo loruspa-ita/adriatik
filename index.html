@@ -1152,7 +1152,7 @@ La tua riproduzione determina la musica condivisa della pista.
  <button id="cancelClubSchedule" type="button" class="secondary" hidden>Annulla programmazione</button>
  <p id="clubScheduleStatus" class="muted" role="status"></p>
 </details>
-<h3 style="margin-top:15px">CREDITI DI PROVA</h3><select id="creditUser"></select><input id="creditAmount" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><details id="honoraryDJ" ontoggle="if(this.open) refreshHonoraryInvites()">
+<h3 style="margin-top:15px">OFFRI CREDITI</h3><select id="creditUser" aria-label="Destinatario dei crediti"></select><input id="creditAmount" aria-label="Crediti per persona" type="number" min="1" max="10000" value="500"><button onclick="grantTest()">Assegna crediti</button><p id="barDJStatus" class="muted"></p><details id="honoraryDJ" ontoggle="if(this.open) refreshHonoraryInvites()">
  <summary>Membri onorari</summary>
  <form id="honoraryInviteForm">
   <label for="honoraryEmail">Email del destinatario</label>
@@ -3738,7 +3738,14 @@ let products=[],liveSession=null,onlineIds=[],profiles=[],selectedGift=null,barB
 function resetBar(){renderPistaPoints(0);el('convertPistaStatus').textContent='';el('drinkProgress').replaceChildren();ranking.clear();el("rankingList").replaceChildren();el("lifetimePoints").textContent="0";el("myRank").textContent="";products=[];liveSession=null;onlineIds=[];profiles=[];selectedGift=null;barRequest++;el('incoming').hidden=true;el('incoming').replaceChildren();el('giftHistory').replaceChildren();el('giftDialog').close();el('barStatus').textContent='';el('freeButton').disabled=true;renderBar('bar');renderBar('giftBar');}
 function barMessage(t){el('barStatus').textContent=t;el('barDJStatus').textContent=t;}
 function fillSelect(id,items){const e=el(id),old=e.value;e.replaceChildren();for(const p of items){const o=document.createElement('option');o.value=p.id;o.textContent=p.username+(p.id===user?.id?' (tu)':'');e.append(o);}if(items.some(p=>p.id===old))e.value=old;}
-function updateRecipients(){if(!user)return;fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));}
+function updateRecipients(){
+ if(!user)return;
+ const select=el('creditUser'), wholeFloor=select.value==='floor';
+ fillSelect('creditUser',profiles.filter(p=>onlineIds.includes(p.id)||p.id===user.id));
+ const count=onlineIds.filter(id=>id!==user.id).length;
+ select.add(new Option('Tutta la pista ('+count+')','floor'));
+ if(wholeFloor)select.value='floor';
+}
 async function refreshBar(v=version){if(!user||!activeUserId||v!==version)return;const req=++barRequest,uid=user.id;try{
 const results=await Promise.all([db.from('products').select('id,name,price,points_price').eq('active',true).order('id'),db.from('club_sessions').select('id,closing_at').is('ended_at',null).maybeSingle(),db.from('wallets').select('credits,pista_points,lifetime_pista_points').eq('user_id',uid).single(),db.from('profiles').select('id,username'),db.from('gifts').select('*').or('sender_id.eq.'+uid+',receiver_id.eq.'+uid).order('id',{ascending:false}).limit(100),db.rpc('get_pista_ranking'),db.rpc('honorary_members'),db.rpc('get_next_club_opening')]);
 if(v!==version||req!==barRequest)return;for(const r of results.slice(0,-1))if(r.error)throw r.error;
@@ -3932,7 +3939,36 @@ async function openClub(){
  }catch(e){console.error(e);alert('Errore gestione serata: '+(e.message||String(e)));barMessage(e.message||String(e));}
  finally{barBusy=false;}
 }
-async function grantTest(){if(!admin)return;const id=el('creditUser').value,n=Number(el('creditAmount').value);if(!id||!Number.isInteger(n)||n<1||n>10000){barMessage('Seleziona utente e importo valido.');return;}await barAction(async()=>{const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:n});if(error)throw error;barMessage('Crediti di prova assegnati.');});}
+async function grantTest(){
+ if(!admin||!user||barBusy)return;
+ const id=el('creditUser').value, amount=Number(el('creditAmount').value);
+ if(!id||!Number.isInteger(amount)||amount<1||amount>10000){
+  barMessage('Seleziona un destinatario e un importo da 1 a 10.000 crediti.');
+  return;
+ }
+ if(id==='floor'){
+  const recipients=onlineIds.filter(uid=>uid!==user.id);
+  if(!liveSession||!recipients.length){
+   barMessage('Servono una serata aperta e almeno una persona in pista.');
+   return;
+  }
+  if(!confirm('Offrire '+amount+' crediti a testa a '+recipients.length+
+   ' presenti? Totale: '+(amount*recipients.length)+' crediti.'))return;
+  await barAction(async()=>{
+   const {data,error}=await db.rpc('grant_floor_credits',{
+    p_session:liveSession.id,p_users:recipients,p_amount:amount
+   });
+   if(error)throw error;
+   barMessage(amount+' crediti a testa assegnati. Destinatari: '+data+'.');
+  });
+  return;
+ }
+ await barAction(async()=>{
+  const {error}=await db.rpc('grant_credits',{p_user:id,p_amount:amount});
+  if(error)throw error;
+  barMessage('Crediti assegnati.');
+ });
+}
 
 
 /* MISSED CALLS */
