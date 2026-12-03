@@ -1167,7 +1167,7 @@ Confermo di avere almeno 18 anni.
  <button type="button" data-sound="rave">🎹 Rave stab</button>
  <button type="button" data-sound="rissa">🔔 Rissa Gabber</button>
 </div>
-<p id="djSoundStatus" class="muted" role="status">Premi un pad per lanciare il suono in pista.</p>
+<p id="djSoundStatus" class="muted" role="status">A pista chiusa senti l’anteprima. A pista aperta il suono va a tutti.</p>
 </section>
 <section class="dj-section">
 <h4>Animazione della pista</h4>
@@ -4158,7 +4158,14 @@ el('pmForm').onsubmit=async e=>{e.preventDefault();const text=el('pmInput').valu
 
 
 function pmSound(){try{if(!pmAudio||pmAudio.state!=='running')return;const o=pmAudio.createOscillator(),g=pmAudio.createGain(),t=pmAudio.currentTime;o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.10);g.gain.setValueAtTime(.035,t);g.gain.exponentialRampToValueAtTime(.001,t+.23);o.connect(g);g.connect(pmAudio.destination);o.start(t);o.stop(t+.24);}catch{}}
-document.addEventListener('pointerdown',()=>{try{if(!pmAudio){const A=window.AudioContext||window.webkitAudioContext;if(A)pmAudio=new A();}if(pmAudio?.state==='suspended')pmAudio.resume().catch(()=>{});}catch{}},{passive:true});
+async function resumeClubAudio(){
+ if(!pmAudio){
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(AudioContextClass)pmAudio=new AudioContextClass();
+ }
+ if(pmAudio&&pmAudio.state!=='running')await pmAudio.resume();
+}
+document.addEventListener('pointerdown',()=>{void resumeClubAudio().catch(()=>{});},{passive:true});
 function pmNotify(active,valid,uid,viewing){
 const pending=active.filter(r=>r.status==='pending'&&r.receiver_id===uid);
 if(pmPopupId!==null&&!pending.some(r=>r.id===pmPopupId)){pmPopupId=null;el('pmPopup').hidden=true;}
@@ -5148,7 +5155,7 @@ document.addEventListener('visibilitychange', () => {
 
 </script>
 <script src="/rissa-gabber.js"></script>
-<script src="/dj-sound-pads.js"></script>
+<script src="/dj-sound-pads.js?v=2"></script>
 
 </body>
 </html>

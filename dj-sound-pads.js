@@ -3,15 +3,8 @@ const floorSoundBuffers = new Map();
 let floorSoundPending = false;
 let floorSoundSource = null;
 
-async function prepareFloorSounds() {
- if (!pmAudio || !user) return;
- try {
-  await pmAudio.resume();
- } catch {
-  return;
- }
- for (const effect of floorSoundNames) {
-  if (floorSoundBuffers.has(effect)) continue;
+function loadFloorSound(effect) {
+ if (!floorSoundBuffers.has(effect)) {
   const buffer = fetch('/dj-sounds/' + effect + '.mp3').then(response => {
    if (!response.ok) throw new Error('Audio non disponibile.');
    return response.arrayBuffer();
@@ -21,24 +14,33 @@ async function prepareFloorSounds() {
   });
   floorSoundBuffers.set(effect, buffer);
  }
+ return floorSoundBuffers.get(effect);
+}
+
+function prepareFloorSounds() {
+ if (!user) return;
+ void resumeClubAudio().catch(() => {});
+ if (pmAudio) floorSoundNames.forEach(loadFloorSound);
 }
 
 document.addEventListener('pointerdown', prepareFloorSounds, {passive: true});
 
-async function playFloorSound(event) {
- if (pmAudio?.state !== 'running' || !floorSoundNames.includes(event.effect)) return;
+async function playFloorSound(event, preview = false) {
+ if (!floorSoundNames.includes(event.effect)) return false;
  const currentVersion = version;
- const fresh = () => currentVersion === version && user && liveSession === event.session_id &&
-  clubDoorOpen === true && !personallyPaused && !audioBlocked;
- if (!fresh()) return;
- let stillFresh = true;
- const expiration = setTimeout(() => { stillFresh = false; }, 1200);
- const buffer = await floorSoundBuffers.get(event.effect);
- clearTimeout(expiration);
- if (!buffer || !stillFresh || !fresh()) return;
+ const fresh = () => currentVersion === version && user && (preview
+  ? admin && clubDoorOpen !== true
+  : String(liveSession) === String(event.session_id) && clubDoorOpen === true &&
+    !personallyPaused && !audioBlocked);
+ if (!fresh()) return false;
+ const started = Date.now();
+ if (preview) await resumeClubAudio();
+ if (pmAudio?.state !== 'running') return false;
+ const buffer = await loadFloorSound(event.effect);
+ if (!buffer || (!preview && Date.now() - started > 1200) || !fresh()) return false;
  try {
-  const volume = playerReady && youtubePlayer ? youtubePlayer.getVolume() / 100 : 1;
-  if (!volume || (playerReady && youtubePlayer?.isMuted())) return;
+  const volume = !preview && playerReady && youtubePlayer ? youtubePlayer.getVolume() / 100 : 1;
+  if (!volume || (!preview && playerReady && youtubePlayer?.isMuted())) return false;
   floorSoundSource?.stop();
   const source = pmAudio.createBufferSource();
   const gain = pmAudio.createGain();
@@ -53,8 +55,9 @@ async function playFloorSound(event) {
    if (floorSoundSource === source) floorSoundSource = null;
   };
   source.start();
+  return true;
  } catch {
-  // A mobile browser can suspend audio when the app moves into the background.
+  return false;
  }
 }
 
@@ -62,14 +65,22 @@ el('djSoundPads').addEventListener('click', async event => {
  const button = event.target.closest('button[data-sound]');
  if (!button || !admin || floorSoundPending) return;
  const status = el('djSoundStatus');
- if (!liveSession || clubDoorOpen !== true) {
-  status.textContent = 'Apri la pista per lanciare gli effetti.';
-  return;
- }
- void prepareFloorSounds();
  floorSoundPending = true;
  const currentVersion = version;
  try {
+  if (clubDoorOpen !== true) {
+   const played = await playFloorSound({effect: button.dataset.sound}, true);
+   if (currentVersion === version) {
+    status.textContent = played ? 'Anteprima DJ · ' + button.textContent.trim()
+     : 'Impossibile riprodurre l’anteprima. Riprova.';
+   }
+   return;
+  }
+  if (!liveSession) {
+   status.textContent = 'La pista si sta sincronizzando. Riprova tra poco.';
+   return;
+  }
+  prepareFloorSounds();
   const {error} = await db.rpc('play_dj_sound', {
    p_session: liveSession,
    p_effect: button.dataset.sound
