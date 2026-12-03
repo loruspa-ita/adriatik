@@ -597,7 +597,7 @@ body:has(#effect.on) nav{
  #effect.on{opacity:.2}
 }
 
-select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45} #incoming button{margin:5px} 
+select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #9556b4;border-radius:10px;font-size:16px}.drink{cursor:pointer}.drink:disabled{opacity:.45}
 #pmPopup{position:fixed;inset:0;z-index:10000;background:#080410bb;display:grid;place-items:center;padding:20px}#pmPopup[hidden],#pmToast[hidden]{display:none!important}#pmPopupCard{width:min(100%,360px);box-sizing:border-box;background:#241332;border:1px solid #e879f9;border-radius:22px;padding:22px;text-align:center;box-shadow:0 0 35px #d946ef66}#pmPopupCard button{display:block;width:100%;margin:9px 0;padding:12px;border-radius:12px}#pmAccept{background:#087f70;color:white}#pmReject{background:#702344;color:white}#pmToast{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(90%,420px);z-index:9999;background:#29143d;color:white;border:1px solid #e879f9;border-radius:14px;padding:14px;box-shadow:0 0 20px #d946ef66;text-align:center}
 
 /* Pista: barra musicale, chat e drink a tutta larghezza */
@@ -616,6 +616,13 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 #syncStatus,#trackStatus{font-size:.8125rem}
 #syncStatus{color:#80e7a5}
 #activateAudio{padding:8px 10px;min-height:40px;background:linear-gradient(130deg,#d13ba9,#7431ae)}
+#incoming{min-width:0;max-height:12rem;overflow:auto;margin:0;padding:0 12px;border:2px solid var(--gold);border-radius:12px;background:#47244d}
+#incoming .incomingGift{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;padding:8px 0}
+#incoming .incomingGift + .incomingGift{border-top:1px solid #ffffff36}
+#incoming p{margin:0;font-size:1rem;font-weight:bold;overflow-wrap:anywhere;min-width:0}
+#incoming .giftActions{display:flex;gap:8px}
+#incoming button{min-height:44px}
+#incoming .giftAccept{background:var(--gold);color:#28122d}
 #pistaChat h3{font-size:.875rem}
 #pistaChat #chat{height:clamp(240px,48dvh,580px);font-size:clamp(1.0625rem,2.4vw,1.1875rem)}
 #pistaChat .avatar{width:30px;height:30px;font-size:.875rem}
@@ -922,6 +929,7 @@ Confermo di avere almeno 18 anni.
   </details>
  </div>
 </div>
+<section id="incoming" aria-label="Drink che ti hanno offerto" hidden></section>
 <div class="panel" id="pistaChat">
 
 <h3>CHAT DELLA PISTA</h3>
@@ -940,7 +948,7 @@ Confermo di avere almeno 18 anni.
 </div>
 
 </div>
-<div class="panel" id="incoming" hidden></div><p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
+<p class="muted" id="barStatus" style="padding:0 12px" role="status"></p><section id="home" class="page active">
 
 <div class="panel">
 
@@ -3918,7 +3926,22 @@ if(session?.closing_at){
 const free=liveSession?await db.from('free_chupitos').select('status').eq('session_id',liveSession).eq('user_id',uid).maybeSingle():{data:null};if(v!==version||req!==barRequest)return;if(free.error)throw free.error;const fs=free.data?.status||'available';el('freeButton').disabled=!liveSession||fs!=='available';el('freeStatus').textContent=!liveSession?'Serata chiusa':fs==='available'?'Disponibile per questa serata':fs==='pending'?'In attesa di risposta':'Già utilizzato';renderBar('bar');renderBar('giftBar');
 const incoming=el('incoming'),history=el('giftHistory');incoming.replaceChildren();history.replaceChildren();const name=id=>profiles.find(p=>p.id===id)?.username||'Utente';const product=id=>products.find(p=>p.id===id)?.name||'Drink';
 for(const g of gifts){const row=document.createElement('div');row.className='person';const t=document.createElement('span');t.textContent=product(g.product_id)+(g.points_spent?' · '+g.points_spent+' pt':'')+' · '+(g.receiver_id===uid?'Ricevuto da '+name(g.sender_id):'Inviato a '+name(g.receiver_id))+' · '+({pending:'In attesa',accepted:'Accettato',rejected:'Rifiutato / annullato'}[g.status]);row.append(t);history.append(row);
-if(g.receiver_id===uid&&g.status==='pending'){const box=document.createElement('div');const text=document.createElement('p');text.textContent='🎁 '+name(g.sender_id)+' ti offre '+product(g.product_id);box.append(text);for(const yes of [true,false]){const b=document.createElement('button');b.textContent=yes?'Accetta':'Rifiuta';b.onclick=()=>respondGift(g,yes);box.append(b);}incoming.append(box);}}
+ if(g.receiver_id===uid&&g.status==='pending'){
+  const box=document.createElement('div');
+  box.className='incomingGift';
+  const text=document.createElement('p');
+  text.textContent='🎁 '+name(g.sender_id)+' ti offre '+product(g.product_id);
+  const actions=document.createElement('div');
+  actions.className='giftActions';
+  const accept=pmButton('Accetta',()=>respondGift(g,true));
+  accept.className='giftAccept';
+  const decline=pmButton('Rifiuta',()=>respondGift(g,false));
+  decline.className='secondary';
+  actions.append(accept,decline);
+  box.append(text,actions);
+  incoming.append(box);
+ }
+}
 incoming.hidden=!incoming.children.length;
 }catch(e){if(v===version&&req===barRequest)barMessage(e.message||'Errore Virtual Bar');}}
 const drinkMilestones = [
