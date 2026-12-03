@@ -1,14 +1,17 @@
-const floorSoundNames = ['sirena', 'adriatika', 'su-le-mani', 'rave', 'rissa'];
-const floorSoundVersions = {sirena: 2, rissa: 2};
+const floorSoundFiles = new Map([
+ ['sirena', 'sirena.mp3?v=3'],
+ ['adriatika', 'trombetta.mp3'],
+ ['su-le-mani', 'ouch.mp3'],
+ ['rave', 'demon.mp3'],
+ ['rissa', 'rissa.mp3?v=2']
+]);
 const floorSoundBuffers = new Map();
 let floorSoundPending = false;
 let floorSoundSource = null;
 
 function loadFloorSound(effect) {
  if (!floorSoundBuffers.has(effect)) {
-  const audioVersion = floorSoundVersions[effect];
-  const audioUrl = '/dj-sounds/' + effect + '.mp3' + (audioVersion ? '?v=' + audioVersion : '');
-  const buffer = fetch(audioUrl).then(response => {
+  const buffer = fetch('/dj-sounds/' + floorSoundFiles.get(effect)).then(response => {
    if (!response.ok) throw new Error('Audio non disponibile.');
    return response.arrayBuffer();
   }).then(data => pmAudio.decodeAudioData(data)).catch(() => {
@@ -23,13 +26,13 @@ function loadFloorSound(effect) {
 function prepareFloorSounds() {
  if (!user) return;
  void resumeClubAudio().catch(() => {});
- if (pmAudio) floorSoundNames.forEach(loadFloorSound);
+ if (pmAudio) for (const effect of floorSoundFiles.keys()) loadFloorSound(effect);
 }
 
 document.addEventListener('pointerdown', prepareFloorSounds, {passive: true});
 
 async function playFloorSound(event, preview = false) {
- if (!floorSoundNames.includes(event.effect)) return false;
+ if (!floorSoundFiles.has(event.effect)) return false;
  const currentVersion = version;
  const fresh = () => currentVersion === version && user && (preview
   ? admin && clubDoorOpen !== true
