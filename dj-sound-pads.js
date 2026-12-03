@@ -3,7 +3,8 @@ const floorSoundFiles = new Map([
  ['adriatika', 'trombetta.mp3'],
  ['su-le-mani', 'ouch.mp3'],
  ['rave', 'demon.mp3'],
- ['rissa', 'rissa.mp3?v=2']
+ ['rissa', 'rissa.mp3?v=2'],
+ ['po-po', 'po-po.mp3']
 ]);
 const floorSoundBuffers = new Map();
 let floorSoundPending = false;

@@ -1197,6 +1197,7 @@ Confermo di avere almeno 18 anni.
  <button type="button" data-sound="su-le-mani">Ouch</button>
  <button type="button" data-sound="rave">Demon</button>
  <button type="button" data-sound="rissa">Rissa</button>
+ <button type="button" data-sound="po-po">Po Po</button>
 </div>
 <p id="djSoundStatus" class="muted" role="status">A pista chiusa senti l’anteprima. A pista aperta il suono va a tutti.</p>
 </section>
@@ -4319,13 +4320,23 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPri
 
 
 /* DJ CHALLENGE */
-let challenge=null,challengeTick=null,challengeFinish=null,challengeHide=null,challengeBusy=false,challengeSent=false,challengeSeen=new Set(),challengeOffset=0,challengePolling=false,challengeClockAt=0;
+let challenge=null,challengeTick=null,challengeFinish=null,challengeHide=null,challengeSound=null,challengeBusy=false,challengeSent=false,challengeSeen=new Set(),challengeOffset=0,challengePolling=false,challengeClockAt=0;
 function challengeNow(){return Date.now()+challengeOffset;}
-function resetChallenge(){clearInterval(challengeTick);clearTimeout(challengeFinish);clearTimeout(challengeHide);challenge=null;challengeBusy=false;challengeSent=false;el('challengePopup').hidden=true;el('challengeStart').disabled=false;}
+function resetChallenge(){clearTimeout(challengeSound);clearInterval(challengeTick);clearTimeout(challengeFinish);clearTimeout(challengeHide);challenge=null;challengeBusy=false;challengeSent=false;el('challengePopup').hidden=true;el('challengeStart').disabled=false;}
 async function syncChallengeClock(){const v=version,t=Date.now();const {data,error}=await db.rpc('dj_server_time');if(v===version&&!error&&data){challengeOffset=Date.parse(data)-(t+Date.now())/2;challengeClockAt=Date.now();}}
 async function recoverChallenge(){if(!user||challengePolling||sharedMusic?.is_open===false)return;challengePolling=true;const v=version;try{if(Date.now()-challengeClockAt>30000)await syncChallengeClock();const {data,error}=await db.from('dj_challenges').select('*').order('id',{ascending:false}).limit(1).maybeSingle();if(v!==version||error||!data)return;if(Date.parse(data.ends_at)>challengeNow()||(admin&&!data.announced))showChallenge(data);}finally{challengePolling=false;}}
 async function launchChallenge(){if(!admin||challengeBusy)return;const v=version;challengeBusy=true;el('challengeStart').disabled=true;el('challengeDJStatus').textContent='Avvio...';try{await syncChallengeClock();const {data,error}=await db.rpc('start_dj_challenge');if(error)throw error;const r=await db.from('dj_challenges').select('*').eq('id',data).single();if(r.error)throw r.error;if(v!==version)return;showChallenge(r.data);}catch(e){if(v===version){el('challengeDJStatus').textContent=e.message;el('challengeStart').disabled=false;}}finally{if(v===version)challengeBusy=false;}}
-function showChallenge(c){if(!user||!c||challengeSeen.has(c.id)||sharedMusic?.is_open===false)return;const end=Date.parse(c.ends_at),start=Date.parse(c.starts_at);if(!admin&&end<=challengeNow())return;if(challenge&&Number(c.id)<Number(challenge.id))return;challengeSeen.add(c.id);clearInterval(challengeTick);clearTimeout(challengeHide);clearTimeout(challengeFinish);challenge=c;challengeSent=false;const v=version;if(admin){el('challengeStart').disabled=true;el('challengeDJStatus').textContent='Sfida in corso!';challengeFinish=setTimeout(()=>finishChallenge(c.id,v),Math.max(0,end-challengeNow())+500);return;}el('challengePopup').hidden=true;el('challengeResult').textContent='+10 Punti Pista';el('challengeHit').textContent='TOCCA QUI!';el('challengeHit').disabled=true;function tick(){if(v!==version||challenge?.id!==c.id)return;const now=challengeNow();el('challengeHit').disabled=challengeSent||now<start||now>=end;if(now>=start&&now<end&&!challengeSent){el('challengePopup').hidden=false;el('challengeHit').textContent='TOCCA QUI!';el('challengeResult').textContent='+10 Punti Pista';}if(now>=end){clearInterval(challengeTick);if(!challengeSent){el('challengeResult').textContent='Tempo scaduto!';challengeHide=setTimeout(()=>{el('challengePopup').hidden=true;},1200);}}}challengeTick=setInterval(tick,30);tick();}
+function showChallenge(c){if(!user||!c||challengeSeen.has(c.id)||sharedMusic?.is_open===false)return;const end=Date.parse(c.ends_at),start=Date.parse(c.starts_at);if(!admin&&end<=challengeNow())return;if(challenge&&Number(c.id)<Number(challenge.id))return;challengeSeen.add(c.id);clearInterval(challengeTick);clearTimeout(challengeHide);clearTimeout(challengeFinish);challenge=c;challengeSent=false;const v=version;
+clearTimeout(challengeSound);
+const sessionId=liveSession;
+if(sessionId && end>challengeNow()){
+ challengeSound=setTimeout(()=>{
+  if(v===version && challenge?.id===c.id && challengeNow()<end){
+   void playFloorSound({effect:'po-po',session_id:sessionId});
+  }
+ },Math.max(0,start-challengeNow()));
+}
+if(admin){el('challengeStart').disabled=true;el('challengeDJStatus').textContent='Sfida in corso!';challengeFinish=setTimeout(()=>finishChallenge(c.id,v),Math.max(0,end-challengeNow())+500);return;}el('challengePopup').hidden=true;el('challengeResult').textContent='+10 Punti Pista';el('challengeHit').textContent='TOCCA QUI!';el('challengeHit').disabled=true;function tick(){if(v!==version||challenge?.id!==c.id)return;const now=challengeNow();el('challengeHit').disabled=challengeSent||now<start||now>=end;if(now>=start&&now<end&&!challengeSent){el('challengePopup').hidden=false;el('challengeHit').textContent='TOCCA QUI!';el('challengeResult').textContent='+10 Punti Pista';}if(now>=end){clearInterval(challengeTick);if(!challengeSent){el('challengeResult').textContent='Tempo scaduto!';challengeHide=setTimeout(()=>{el('challengePopup').hidden=true;},1200);}}}challengeTick=setInterval(tick,30);tick();}
 async function hitChallenge(){if(admin||!challenge||challengeSent)return;const c=challenge,v=version;if(challengeNow()<Date.parse(c.starts_at)||challengeNow()>=Date.parse(c.ends_at))return;challengeSent=true;el('challengeHit').disabled=true;el('challengeResult').textContent='Verifica...';try{const {data,error}=await db.rpc('hit_dj_challenge',{p_challenge:c.id});if(error)throw error;if(v!==version||challenge?.id!==c.id)return;el('pointsValue').textContent=data;el('challengeResult').textContent='🎉 +10 Punti Pista!';refreshBar(v);}catch(e){if(v===version&&challenge?.id===c.id)el('challengeResult').textContent=e.message;}finally{if(v===version&&challenge?.id===c.id){clearTimeout(challengeHide);challengeHide=setTimeout(()=>{el('challengePopup').hidden=true;},1600);}}}
 async function finishChallenge(id,v,attempt=0){if(v!==version||!admin||challenge?.id!==id)return;try{const {data,error}=await db.rpc('finish_dj_challenge',{p_challenge:id});if(error)throw error;if(v!==version||challenge?.id!==id)return;el('challengeDJStatus').textContent=data+' partecipanti premiati!';refreshChat(v);}catch(e){if(v!==version||challenge?.id!==id)return;if(attempt<5){challengeFinish=setTimeout(()=>finishChallenge(id,v,attempt+1),700);return;}el('challengeDJStatus').textContent=e.message;}if(v===version&&challenge?.id===id)el('challengeStart').disabled=false;}
 setInterval(()=>{if(user&&!document.hidden)recoverChallenge();},1000);
@@ -5306,7 +5317,7 @@ document.addEventListener('visibilitychange', () => {
 
 </script>
 <script src="/rissa-gabber.js?v=2"></script>
-<script src="/dj-sound-pads.js?v=5"></script>
+<script src="/dj-sound-pads.js?v=6"></script>
 
 </body>
 </html>
