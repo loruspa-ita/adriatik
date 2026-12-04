@@ -1037,6 +1037,14 @@ Confermo di avere almeno 18 anni.
 <section id="incoming" aria-label="Drink che ti hanno offerto" hidden></section>
 <div class="panel" id="pistaChat">
 
+<details id="pistaWelcome" class="panel" open hidden>
+ <summary><strong>🪩 Benvenuto in pista!</strong></summary>
+ <p>Grazie di essere qui e di fare parte della serata di Adriatika. Per cominciare, al Virtual Bar trovi <strong>un chupito omaggio da offrire</strong>. Con la prima iscrizione ricevi anche <strong>100 crediti di benvenuto</strong>.</p>
+ <p>Qui si viene per ascoltare musica, fare due chiacchiere e conoscere gente nuova. Tratta con rispetto le persone che incontri, così tutti possono godersi la serata.</p>
+ <p>Se vuoi capire come funziona qualcosa, chiedi pure nella chat della pista oppure apri il tutorial.</p>
+ <button type="button" class="secondary" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Apri il tutorial</button>
+</details>
+
 <h3>CHAT DELLA PISTA</h3>
 
 <div id="roundArea" hidden><button onclick="openRound()">🍻 OFFRI UN GIRO</button><div id="roundList" style="max-height:180px;overflow:auto"></div><p id="roundStatus" class="muted" role="status"></p></div>
@@ -4949,6 +4957,7 @@ function renderClosedClub() {
  root.classList.toggle('club-open', clubDoorOpen === true);
  root.classList.toggle('show-closed-auth', !!showAuth);
  el('closedClub').hidden = !closed;
+ el('pistaWelcome').hidden = clubDoorOpen !== true;
  el('closedClubAccess').hidden = !!(user || showAuth);
  el('closedClubLogout').hidden = !user || !activeUserId || !el('club').hidden;
  el('closedHonoraryRedeem').hidden = !activeUserId;
