@@ -24,7 +24,12 @@
 [hidden]{display:none!important}
 #closedClub{max-width:520px;margin:24px auto;text-align:center;padding:24px}
 #closedClub h1{margin-top:0;font-size:clamp(1.7rem,5vw,2.4rem)}
-#closedClubDemoButton{display:block;margin:16px auto 0}
+#closedClubDemoButton,#closedClubGuideButton{display:block;margin:16px auto 0}
+#visitorGuide{max-width:560px}
+#visitorGuide h2{margin-top:0}
+#visitorGuide details{border-bottom:1px solid #ffffff30;padding:12px 0}
+#visitorGuide summary{cursor:pointer;font-weight:bold}
+#visitorGuide details p{margin:8px 0 0;line-height:1.5}
 #closedClubDemo{text-align:center}
 #closedClubDemo h2{margin:0 0 12px}
 #closedClubDemoVideo{display:block;width:100%;height:min(56dvh,520px);margin:auto;background:#000}
@@ -764,6 +769,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <h1 id="closedClubTitle">Ora siamo chiusi</h1>
 <p id="closedClubOpening" role="status"></p>
 <p id="closedHonoraryBadge" hidden>🏅 Membro onorario · ∞ crediti al bar</p>
+<button type="button" class="secondary" id="closedClubGuideButton" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Come funziona Adriatika?</button>
 <button type="button" class="secondary" id="closedClubAccess">Accedi o registrati</button>
 <button type="button" class="secondary" id="closedHonoraryRedeem" hidden>Riscatta codice</button>
 <button type="button" class="secondary" id="closedClubLogout" hidden>Esci</button>
@@ -774,6 +780,75 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <h2 id="closedClubDemoTitle">Come funziona Adriatika</h2>
 <video id="closedClubDemoVideo" src="/adriatika-demo.mp4" controls playsinline preload="none" aria-labelledby="closedClubDemoTitle"></video>
 <form method="dialog"><button class="secondary">Chiudi</button></form>
+</dialog>
+
+<dialog id="visitorGuide" aria-labelledby="visitorGuideTitle">
+<h2 id="visitorGuideTitle">Come funziona Adriatika?</h2>
+<details name="visitor-guide">
+ <summary>Cosa posso fare su Adriatika?</summary>
+ <p>Ascolta la musica del DJ, chiacchiera nella chat della Pista e conosci chi è online. Puoi offrire drink virtuali, invitare qualcuno al Disco Bar o giocare durante la serata. L’ingresso è gratuito e riservato ai maggiorenni.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come attivo la musica?</summary>
+ <p>Quando sei in Pista, premi <strong>Attiva audio</strong> nel riquadro della musica. Il DJ sceglie i brani e tutti ascoltano la stessa musica.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Cos’è il Disco Bar?</summary>
+ <p>È la chat privata a due. Se un invito viene accettato, potete parlare al bancone mentre continua la musica della Pista. Da lì puoi anche premere <strong>Ti offro da bere</strong>.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come invito una persona a parlare in privato?</summary>
+ <p>Tocca il suo nome in Pista o in <strong>Presenti</strong> e scegli <strong>Vieni al bancone</strong>. Se accetta, puoi aprire la conversazione da <strong>Disco Bar</strong>.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come offro un drink a una persona?</summary>
+ <p>Apri <strong>Offri</strong>, scegli un drink virtuale, seleziona il destinatario e premi <strong>Conferma</strong>. La persona riceverà un invito ad accettarlo.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come offro da bere a più persone?</summary>
+ <p>In Pista premi <strong>Offri un giro</strong>, scegli il drink e indica se vuoi offrirne 2, 3 o 4. Dopo la conferma, chi è in Pista può riscattare un drink fino a esaurimento del giro.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come apro un Privé?</summary>
+ <p>Apri <strong>Privé</strong> e premi <strong>Crea la raccolta</strong>. Puoi versare tu tutti i 300 crediti oppure dividere la spesa. Quando raggiungete 300 crediti, si apre la chat riservata del tavolo, con la musica della Pista e fino a 10 persone.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come invito qualcuno nel mio Privé?</summary>
+ <p>Apri il tuo tavolo in <strong>Privé</strong>, scegli la persona dall’elenco e premi <strong>Invita</strong>. Chi riceve l’invito può accettarlo dalla sezione Privé.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come ricarico i crediti?</summary>
+ <p>Apri <strong>Crediti</strong>, scegli un pacchetto sotto <strong>Ricariche Stripe</strong> e completa il pagamento. Per controllare l’accredito premi <strong>Aggiorna saldo e storico</strong>.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come guadagno Punti Pista?</summary>
+ <p>Guadagni punti partecipando a <strong>Su le mani!</strong>, vincendo una <strong>Rissa Gabber</strong> e acquistando per te o accettando drink virtuali. Trovi il totale in <strong>Crediti</strong>.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come converto i Punti Pista in crediti?</summary>
+ <p>In <strong>Crediti</strong>, vai a <strong>I tuoi Punti Pista</strong> e premi il pulsante di conversione. Ogni 100 punti valgono 10 crediti. I punti avanzati restano nel saldo.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come gioco a Su le mani?</summary>
+ <p>Quando il DJ lancia <strong>Su le mani!</strong>, premi <strong>Tocca qui!</strong> prima che scada il tempo. Se riesci, guadagni 10 Punti Pista.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come faccio uno squillo?</summary>
+ <p>Tocca il nome della persona, poi premi <strong>Fai uno squillo</strong>, il pulsante con il telefonino. La persona riceve una notifica e può risponderti con uno squillo.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come faccio una Rissa Gabber?</summary>
+ <p>Tocca il nome della persona e scegli <strong>Rissa Gabber</strong>. Se accetta, aspettate il via e toccate il pulsante del gioco il più velocemente possibile. Chi fa più tocchi vince. Puoi partecipare a un massimo di 3 risse per serata.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Come segnalo un comportamento aggressivo o offensivo?</summary>
+ <p>In Pista premi la bandierina ⚑ accanto al messaggio, scrivi il motivo e invia la segnalazione al Buttafuori. Al Disco Bar usa <strong>Segnala</strong> sul messaggio: il Buttafuori riceve quel singolo messaggio e il motivo.</p>
+</details>
+<details name="visitor-guide">
+ <summary>Quali dati tengo per me?</summary>
+ <p>Evita di scrivere numero di telefono, indirizzo, email o altri dati personali nella chat pubblica. Anche in privato condividi solo ciò che ti senti di dare a una persona di cui ti fidi. Tieni sempre per te password e dati di pagamento.</p>
+</details>
+<form method="dialog"><button class="secondary" autofocus>Chiudi</button></form>
 </dialog>
 
 <section id="entry" class="auth">
@@ -1043,6 +1118,7 @@ Confermo di avere almeno 18 anni.
 <div class="panel">
 
 <h3>ADRIATIKA WALLET</h3>
+<button type="button" class="secondary" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Come funziona Adriatika?</button>
 
 <div class="wallet-total">
 
