@@ -656,7 +656,7 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 .avatar-grid button .retro-avatar{width:50px;height:50px}
 .avatar-grid button[aria-pressed="true"]{outline:2px solid #00e9ff;outline-offset:-2px}
 
-#pistaChat .avatar{width:30px;height:30px;font-size:.875rem}
+#pistaChat .avatar,#pmMessages .avatar{width:30px;height:30px;font-size:.875rem}
 #pistaChat .message>div{min-width:0}
 #pistaChat .composer input{flex:1;padding:10px}
 #pistaChat .composer button{width:44px;padding:8px;font-size:1.125rem}
@@ -1710,7 +1710,7 @@ function showPage(id){
 
 const displayedMessages=new Set();
 
-function addMessage(name,text,id,uid,rissaAnnouncement){
+function addMessage(name,text,id,uid,rissaAnnouncement,avatarIndex){
 
  if(id!==undefined){
  if(displayedMessages.has(id))return;
@@ -1725,9 +1725,7 @@ function addMessage(name,text,id,uid,rissaAnnouncement){
  const line=document.createElement('div');
  line.className='message';
 
- const avatar=document.createElement('span');
- avatar.className='avatar';
- avatar.textContent=name.slice(0,1).toUpperCase();
+ const avatar=createChatAvatar(uid,name,avatarIndex);
 
  const content=document.createElement('div');
  const username=uid&&user&&uid!==user.id
@@ -3438,6 +3436,15 @@ async function enter(session,force=false){
 
  },()=>refreshChat(v));
 
+ for (const event of ['INSERT', 'UPDATE']) {
+  activeChannel.on('postgres_changes',{event,schema:'public',table:'profile_avatars'},({new: row})=>{
+   if (v !== version) return;
+   updateChatAvatar(row.user_id, row.avatar_id);
+   refreshChat(v);
+   if (pmPeer === row.user_id || user.id === row.user_id) refreshPrivate();
+  });
+ }
+
  activeChannel.on('postgres_changes',{
 
  event:'UPDATE',
@@ -3555,6 +3562,9 @@ async function refreshChat(v){
 
  }
 
+ const avatars=await fetchChatAvatars(data.map(message=>message.user_id));
+ if(v!==version||request!==chatRequest)return;
+
  el('chat').replaceChildren();
  displayedMessages.clear();
  for(const message of data.reverse()){
@@ -3565,7 +3575,7 @@ async function refreshChat(v){
 
  message.message,
 
- message.id, message.user_id, !!message.rissa_announcements
+ message.id, message.user_id, !!message.rissa_announcements, avatars.get(message.user_id)
 
  );
 
@@ -4373,9 +4383,40 @@ function defaultAvatar(id) {
 }
 
 function drawAvatar(element, index) {
- element.className = 'retro-avatar';
+ element.classList.add('retro-avatar');
  element.style.setProperty('--avatar-x', (index % 5) * 25 + '%');
  element.style.setProperty('--avatar-y', Math.floor(index / 5) * 100 / 3 + '%');
+}
+
+function createChatAvatar(id, name, index) {
+ const icon = document.createElement('span');
+ icon.className = 'avatar';
+ icon.setAttribute('aria-hidden', 'true');
+ if (id) {
+  icon.dataset.chatAvatar = id;
+  drawAvatar(icon, index ?? defaultAvatar(id));
+ } else {
+  icon.textContent = name.slice(0, 1).toUpperCase();
+ }
+ return icon;
+}
+
+function updateChatAvatar(id, index) {
+ if (!avatarNames[index] || !id) return;
+ for (const icon of document.querySelectorAll('[data-chat-avatar]')) {
+  if (icon.dataset.chatAvatar === id) drawAvatar(icon, index);
+ }
+}
+
+async function fetchChatAvatars(ids) {
+ const authors = [...new Set(ids.filter(Boolean))];
+ if (!authors.length) return new Map();
+ try {
+  const {data} = await db.from('profile_avatars').select('user_id,avatar_id').in('user_id', authors);
+  return new Map((data ?? []).filter(row => avatarNames[row.avatar_id]).map(row => [row.user_id, row.avatar_id]));
+ } catch {
+  return new Map();
+ }
 }
 
 async function fetchAvatar(id) {
@@ -4418,8 +4459,10 @@ async function saveAvatarChoice(index) {
   const {error} = await db.from('profile_avatars').upsert({user_id:user.id, avatar_id:index});
   if (error) throw error;
   if (v !== version) return;
+  ownPhotoRequest++;
   ownAvatarIndex = index;
   showProfilePhoto(el('ownPhoto'), null, index);
+  updateChatAvatar(user.id, index);
   picker.close();
   el('ownPhotoStatus').textContent = 'Avatar salvato.';
  } catch {
@@ -4721,7 +4764,10 @@ for(const r of active){const id=peer(r);if(r.status==='pending'){row('pmRequests
 for(const b of blocked)row('pmBlocked',pmName(b.blocked_id),[pmButton('Sblocca',()=>pmAction('unblock_user',{p_user:b.blocked_id}))]);
 const accepted=active.filter(r=>r.status==='accepted').map(peer);if(!accepted.includes(pmPeer))pmPeer=null;
 const valid=messages.filter(m=>accepted.includes(m.sender_id===uid?m.receiver_id:m.sender_id));
-const viewing=el('private').classList.contains('active');el('pmConversation').hidden=!pmPeer;el('pmMessages').replaceChildren();if(pmPeer){el('pmTitle').textContent=pmName(pmPeer);for(const m of valid.slice().reverse().filter(m=>m.sender_id===pmPeer||m.receiver_id===pmPeer)){const d=document.createElement('div');d.className='message';const body=document.createElement('span');body.textContent=(m.sender_id===uid?'Tu':pmName(m.sender_id))+': '+m.message;d.append(body);if(m.receiver_id===uid){const report=pmButton('⚑',()=>reportPerson(m.sender_id,m.id,true));report.title='Segnala al Buttafuori';report.setAttribute('aria-label',report.title);d.append(report);}el('pmMessages').append(d);if(viewing)pmSeen.add(m.id);}el('pmMessages').scrollTop=el('pmMessages').scrollHeight;}
+const peerId=pmPeer;
+const avatars=peerId ? await fetchChatAvatars([uid,peerId]) : new Map();
+if(v!==version||seq!==pmSeq||peerId!==pmPeer)return;
+const viewing=el('private').classList.contains('active');el('pmConversation').hidden=!pmPeer;el('pmMessages').replaceChildren();if(pmPeer){el('pmTitle').textContent=pmName(pmPeer);for(const m of valid.slice().reverse().filter(m=>m.sender_id===pmPeer||m.receiver_id===pmPeer)){const d=document.createElement('div');d.className='message';const body=document.createElement('span');body.textContent=(m.sender_id===uid?'Tu':pmName(m.sender_id))+': '+m.message;d.append(createChatAvatar(m.sender_id,pmName(m.sender_id),avatars.get(m.sender_id)),body);if(m.receiver_id===uid){const report=pmButton('⚑',()=>reportPerson(m.sender_id,m.id,true));report.title='Segnala al Buttafuori';report.setAttribute('aria-label',report.title);d.append(report);}el('pmMessages').append(d);if(viewing)pmSeen.add(m.id);}el('pmMessages').scrollTop=el('pmMessages').scrollHeight;}
 pmNotify(active,valid,uid,viewing);
 const count=active.filter(r=>r.status==='pending'&&r.receiver_id===uid).length+valid.filter(m=>m.receiver_id===uid&&!pmSeen.has(m.id)).length;el('pmBadge').textContent=count;el('pmBadge').hidden=!count;
 if(!sid)el('pmStatus').textContent='Serata chiusa';else if(!active.length)el('pmStatus').textContent='Scegli una persona nella lista Presenti.';
