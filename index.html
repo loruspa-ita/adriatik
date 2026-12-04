@@ -34,7 +34,7 @@
 #closedClubDemo h2{margin:0 0 12px}
 #closedClubDemoVideo{display:block;width:100%;height:min(56dvh,520px);margin:auto;background:#000}
 .club-closed:not(.show-closed-auth) #entry{display:none}
-.club-closed #club > :not(#emailReminderWelcome):not([id="email-promemoria"]){display:none}
+.club-closed #club > :not(#profileAccount):not(#emailReminderWelcome):not([id="email-promemoria"]){display:none}
 
 
 :root{
@@ -631,6 +631,10 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 #pistaChat h3{font-size:.875rem}
 #pistaChat #chat{height:clamp(240px,48dvh,580px);font-size:clamp(1.0625rem,2.4vw,1.1875rem)}
 .profile-photo{width:72px;height:72px;border-radius:50%;object-fit:cover}
+.profile-account-row{display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+#openProfileEditor{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+#openProfileEditor span{display:block;font-size:.8rem;margin-top:.25rem}
+#profileEditor form{margin-top:1rem}
 .profile-photo-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
 .profile-photo-actions button{min-height:44px}
 #ownPhotoStatus:empty{display:none}
@@ -976,21 +980,14 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
-<div class="panel">
- <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem">
-  <span id="ownAvatar" hidden></span>
-  <img id="ownPhoto" class="profile-photo" alt="La tua foto profilo" hidden>
-  <strong id="myName"></strong>
-  <button id="logout" class="secondary">Esci</button>
+<div class="panel" id="profileAccount">
+ <div class="profile-account-row">
+  <button id="openProfileEditor" type="button" class="secondary" aria-haspopup="dialog">
+   <strong id="myName"></strong>
+   <span class="muted">Modifica profilo</span>
+  </button>
+  <button id="logout" type="button" class="secondary">Esci</button>
  </div>
- <div class="profile-photo-actions">
-  <button id="chooseAvatar" type="button" class="secondary" hidden>Cambia avatar</button>
-  <button id="choosePhoto" type="button" class="secondary">Aggiungi foto</button>
-  <button id="removePhoto" type="button" class="secondary" hidden>Rimuovi foto</button>
-  <input id="photoFile" type="file" accept="image/*" hidden>
- </div>
- <small class="muted">La foto è facoltativa. La vedono solo gli iscritti.</small>
- <p id="ownPhotoStatus" role="status"></p>
 </div>
 
 <div class="panel">
@@ -1376,6 +1373,21 @@ Confermo di avere almeno 18 anni.
  <h3 id="honoraryResultTitle">🏅 Membro onorario</h3>
  <p id="honoraryResultText"></p>
  <button type="button" onclick="el('honoraryResult').close()">OK</button>
+</dialog>
+
+<dialog id="profileEditor" aria-labelledby="profileEditorTitle">
+ <h3 id="profileEditorTitle">Modifica profilo</h3>
+ <span id="ownAvatar" hidden></span>
+ <img id="ownPhoto" class="profile-photo" alt="La tua foto profilo" hidden>
+ <div class="profile-photo-actions">
+  <button id="chooseAvatar" type="button" class="secondary" hidden>Cambia avatar</button>
+  <button id="choosePhoto" type="button" class="secondary">Aggiungi foto</button>
+  <button id="removePhoto" type="button" class="secondary" hidden>Rimuovi foto</button>
+  <input id="photoFile" type="file" accept="image/*" hidden>
+ </div>
+ <small class="muted">La foto è facoltativa. La vedono solo gli iscritti.</small>
+ <p id="ownPhotoStatus" role="status"></p>
+ <form method="dialog"><button class="secondary">Chiudi</button></form>
 </dialog>
 
 <dialog id="avatarPicker" aria-labelledby="avatarPickerTitle">
@@ -4442,6 +4454,7 @@ function resetProfilePhotos() {
  ownAvatarIndex = null;
  avatarSaving = false;
  el('avatarPicker').close();
+ el('profileEditor').close();
  el('closeAvatarPicker').disabled = false;
  showProfilePhoto(el('ownPhoto'), null);
  showProfilePhoto(el('contactPhoto'), null);
@@ -4520,6 +4533,10 @@ async function saveProfilePhoto(file) {
   if (current()) el('choosePhoto').disabled = el('removePhoto').disabled = el('chooseAvatar').disabled = false;
  }
 }
+
+el('openProfileEditor').onclick = () => {
+ if (user && activeUserId === user.id) el('profileEditor').showModal();
+};
 
 el('choosePhoto').onclick = () => el('photoFile').click();
 el('photoFile').onchange = event => {
@@ -4933,7 +4950,7 @@ function renderClosedClub() {
  root.classList.toggle('show-closed-auth', !!showAuth);
  el('closedClub').hidden = !closed;
  el('closedClubAccess').hidden = !!(user || showAuth);
- el('closedClubLogout').hidden = !user || !activeUserId;
+ el('closedClubLogout').hidden = !user || !activeUserId || !el('club').hidden;
  el('closedHonoraryRedeem').hidden = !activeUserId;
  if (!closed) el('honoraryCodeDialog').close();
  if (!closed && el('closedClubDemo').open) el('closedClubDemo').close();
