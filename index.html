@@ -25,6 +25,10 @@
 #closedClub{max-width:520px;margin:24px auto;text-align:center;padding:24px}
 #closedClub h1{margin-top:0;font-size:clamp(1.7rem,5vw,2.4rem)}
 #closedClubDemoButton,#closedClubGuideButton{display:block;margin:16px auto 0}
+#pistaWelcome{box-sizing:border-box;max-width:460px}
+#pistaWelcomeTitle{margin:0;padding-right:48px}
+#pistaWelcome p{line-height:1.45}
+#closePistaWelcome{position:absolute;top:8px;right:8px;width:44px;height:44px;margin:0;padding:0;font-size:26px;line-height:1}
 #visitorGuide{max-width:560px}
 #visitorGuide h2{margin-top:0}
 #visitorGuide details{border-bottom:1px solid #ffffff30;padding:12px 0}
@@ -804,6 +808,15 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <form method="dialog"><button class="secondary">Chiudi</button></form>
 </dialog>
 
+<dialog id="pistaWelcome" aria-labelledby="pistaWelcomeTitle">
+ <button id="closePistaWelcome" class="secondary" type="button" aria-label="Chiudi il messaggio di benvenuto" autofocus onclick="el('pistaWelcome').close()">×</button>
+ <h2 id="pistaWelcomeTitle">🪩 Benvenuto in pista!</h2>
+ <p>Grazie di essere qui e di fare parte della serata di Adriatika. Per cominciare, al Virtual Bar trovi <strong>un chupito omaggio da offrire</strong>. Con la prima iscrizione ricevi anche <strong>100 crediti di benvenuto</strong>.</p>
+ <p>Qui si viene per ascoltare musica, fare due chiacchiere e conoscere gente nuova. Tratta con rispetto le persone che incontri, così tutti possono godersi la serata.</p>
+ <p>Se vuoi capire come funziona qualcosa, chiedi pure nella chat della pista oppure apri il tutorial.</p>
+ <button type="button" class="secondary" aria-haspopup="dialog" onclick="el('pistaWelcome').close(); el('visitorGuide').showModal()">Apri il tutorial</button>
+</dialog>
+
 <dialog id="visitorGuide" aria-labelledby="visitorGuideTitle">
 <h2 id="visitorGuideTitle">Come funziona Adriatika?</h2>
 <details name="visitor-guide">
@@ -1036,14 +1049,6 @@ Confermo di avere almeno 18 anni.
 </div>
 <section id="incoming" aria-label="Drink che ti hanno offerto" hidden></section>
 <div class="panel" id="pistaChat">
-
-<details id="pistaWelcome" class="panel" open hidden>
- <summary><strong>🪩 Benvenuto in pista!</strong></summary>
- <p>Grazie di essere qui e di fare parte della serata di Adriatika. Per cominciare, al Virtual Bar trovi <strong>un chupito omaggio da offrire</strong>. Con la prima iscrizione ricevi anche <strong>100 crediti di benvenuto</strong>.</p>
- <p>Qui si viene per ascoltare musica, fare due chiacchiere e conoscere gente nuova. Tratta con rispetto le persone che incontri, così tutti possono godersi la serata.</p>
- <p>Se vuoi capire come funziona qualcosa, chiedi pure nella chat della pista oppure apri il tutorial.</p>
- <button type="button" class="secondary" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Apri il tutorial</button>
-</details>
 
 <h3>CHAT DELLA PISTA</h3>
 
@@ -4946,6 +4951,7 @@ let clubDoorOpen = null;
 let clubDoorNextOpening = null;
 let clubDoorRequest = 0;
 let closedClubAuthRequested = false;
+let welcomeShownTo = null;
 
 function renderClosedClub() {
  const closed = clubDoorOpen === false && !admin;
@@ -4957,12 +4963,19 @@ function renderClosedClub() {
  root.classList.toggle('club-open', clubDoorOpen === true);
  root.classList.toggle('show-closed-auth', !!showAuth);
  el('closedClub').hidden = !closed;
- el('pistaWelcome').hidden = clubDoorOpen !== true;
  el('closedClubAccess').hidden = !!(user || showAuth);
  el('closedClubLogout').hidden = !user || !activeUserId || !el('club').hidden;
  el('closedHonoraryRedeem').hidden = !activeUserId;
  if (!closed) el('honoraryCodeDialog').close();
  if (!closed && el('closedClubDemo').open) el('closedClubDemo').close();
+ const welcome = el('pistaWelcome');
+ if (clubDoorOpen === false) welcomeShownTo = null;
+ if (clubDoorOpen !== true || el('club').hidden || recoveringPassword) {
+  welcome.close();
+ } else if (activeUserId && welcomeShownTo !== activeUserId) {
+  welcomeShownTo = activeUserId;
+  welcome.showModal();
+ }
  const opening = Date.parse(clubDoorNextOpening);
  const label = el('closedClubOpening');
  const text = opening > Date.now()
