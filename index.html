@@ -4395,10 +4395,46 @@ function createChatAvatar(id, name, index) {
  if (id) {
   icon.dataset.chatAvatar = id;
   drawAvatar(icon, index ?? defaultAvatar(id));
+  drawChatPhoto(icon, chatPhotos.get(id)?.url);
+  refreshChatPhoto(id);
  } else {
   icon.textContent = name.slice(0, 1).toUpperCase();
  }
  return icon;
+}
+
+const chatPhotos = new Map();
+
+function drawChatPhoto(icon, url) {
+ icon.style.backgroundImage = url ? 'url("' + url + '")' : '';
+ icon.style.backgroundSize = url ? 'cover' : '';
+ icon.style.backgroundPosition = url ? 'center' : '';
+}
+
+function setChatPhoto(id, entry, blob) {
+ const previousUrl = entry.url;
+ entry.url = blob ? URL.createObjectURL(blob) : null;
+ entry.checkedAt = Date.now();
+ entry.pending = false;
+ chatPhotos.set(id, entry);
+ for (const icon of document.querySelectorAll('[data-chat-avatar]')) {
+  if (icon.dataset.chatAvatar === id) drawChatPhoto(icon, entry.url);
+ }
+ if (previousUrl) URL.revokeObjectURL(previousUrl);
+}
+
+async function refreshChatPhoto(id) {
+ const cached = chatPhotos.get(id);
+ if (cached?.pending || (cached && Date.now() - cached.checkedAt < 25000)) return;
+ const entry = {url:cached?.url, pending:true};
+ chatPhotos.set(id, entry);
+ try {
+  const {data} = await profilePhotoBucket().download(id + '.jpg', {}, {cache:'no-store'});
+  if (chatPhotos.get(id) === entry) setChatPhoto(id, entry, data?.type === 'image/jpeg' ? data : null);
+ } catch {
+  entry.pending = false;
+  entry.checkedAt = Date.now();
+ }
 }
 
 function updateChatAvatar(id, index) {
@@ -4505,6 +4541,10 @@ function showProfilePhoto(image, blob, index = null) {
 }
 
 function resetProfilePhotos() {
+ for (const entry of chatPhotos.values()) {
+  if (entry.url) URL.revokeObjectURL(entry.url);
+ }
+ chatPhotos.clear();
  ownPhotoRequest++;
  contactPhotoRequest++;
  ownAvatarIndex = null;
@@ -4582,6 +4622,7 @@ async function saveProfilePhoto(file) {
   if (!current()) return;
   ownAvatarIndex ??= defaultAvatar(id);
   showProfilePhoto(el('ownPhoto'), jpeg, ownAvatarIndex);
+  setChatPhoto(id, {url:chatPhotos.get(id)?.url}, jpeg);
   status.textContent = jpeg ? 'Foto salvata.' : 'Foto rimossa.';
  } catch {
   if (current()) status.textContent = failure;
