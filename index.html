@@ -862,6 +862,8 @@ Ascolta la musica, chatta con gli altri e offri drink virtuali al Disco Bar.
 L’ingresso è gratuito e riservato ai maggiorenni.
 </p>
 
+<button type="button" class="secondary" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Come funziona Adriatika?</button>
+
 <p id="honoraryWelcome" class="muted" hidden>🏅 Hai ricevuto un invito da Membro onorario. Accedi o registrati con l’email a cui è riservato.</p>
 
 <form id="authForm">
@@ -964,16 +966,20 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
+<div class="panel">
+ <button type="button" class="secondary" aria-haspopup="dialog" onclick="el('visitorGuide').showModal()">Come funziona Adriatika?</button>
+</div>
+
 <div class="panel" id="emailReminderWelcome" hidden>
  <p><strong>Resta aggiornato sulle serate Adriatika</strong></p>
- <p>Spunta «Avvisami prima delle serate» per ricevere un’email circa 10 minuti prima delle aperture programmate.</p>
+ <p>Attiva i promemoria per ricevere un’email circa 10 minuti prima delle aperture programmate.</p>
  <button type="button" class="secondary" id="showEmailReminderSettings">Apri promemoria</button>
  <button type="button" class="secondary" id="dismissEmailReminderWelcome">Ho capito</button>
 </div>
 
 <details class="panel" id="email-promemoria">
  <summary>Promemoria via email</summary>
- <label><input id="emailReminders" type="checkbox" disabled> Avvisami prima delle serate</label>
+ <label><input id="emailReminders" type="checkbox" disabled> Spunta per restare aggiornato sulle serate e le aperture Adriatika</label>
  <p class="muted">Se attivi l’opzione, riceverai un promemoria all’indirizzo usato per iscriverti, circa 10 minuti prima dell’apertura programmata. Puoi cambiare idea qui in qualsiasi momento.</p>
  <p id="emailRemindersStatus" class="muted" role="status"></p>
 </details>
