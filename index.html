@@ -802,7 +802,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 </details>
 <details name="visitor-guide">
  <summary>Come offro un drink a una persona?</summary>
- <p>Apri <strong>Offri</strong>, scegli un drink virtuale, seleziona il destinatario e premi <strong>Conferma</strong>. La persona riceverà un invito ad accettarlo.</p>
+ <p>Tocca il nome della persona in chat, premi <strong>Offri da bere</strong>, scegli il drink e premi <strong>Conferma</strong>. Il destinatario è già selezionato. Puoi anche aprire la scheda <strong>Offri</strong> e scegliere lì il destinatario.</p>
 </details>
 <details name="visitor-guide">
  <summary>Come offro da bere a più persone?</summary>
@@ -1354,6 +1354,8 @@ Confermo di avere almeno 18 anni.
  <rect x="10" y="11" width="12" height="8" rx="2" fill="#a9d07c"/>
  <path d="M13 8h6m-6 17h6M11 30h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2m-10 4h2m2 0h2m2 0h2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
 </svg>Fai uno squillo</button>
+ <button type="button" id="personGift">🎁 Offri da bere</button>
+ <div id="personGiftChoices" hidden></div>
  <button type="button" id="personRissa">⚡ Rissa Gabber</button>
  <p id="personActionStatus" class="muted" role="status"></p>
  <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
@@ -4082,7 +4084,31 @@ async function refreshDrinkProgress(sessionId, uid, v, request) {
  el('drinkProgress').replaceChildren(...entries);
 }
 
-function chooseGift(d,free=false,others=false){if(!liveSession||!user)return;d=free?products.find(p=>p.name==='Chupito'):d;if(!d)return;selectedGift={d,free};const people=profiles.filter(p=>(onlineIds.includes(p.id)||p.id===user.id)&&(!(free||others)||p.id!==user.id));if(!people.length){barMessage('Nessun destinatario disponibile.');return;}fillSelect('giftReceiver',people);el('giftTitle').textContent=free?'Chupito omaggio':d.name;el('paymentLabel').hidden=hasUnlimitedBar()||free;el('giftPayment').value='credits';el('giftPayment').options[1].disabled=!d.points_price;updateGiftCost();el('giftDialog').showModal();}
+function chooseGift(d, free = false, others = false, target = null) {
+ if (!liveSession || !user) return false;
+ d = free ? products.find(p => p.name === 'Chupito') : d;
+ if (!d) return false;
+ const people = profiles.filter(p =>
+  (onlineIds.includes(p.id) || p.id === user.id) &&
+  (!(free || others) || p.id !== user.id) &&
+  (!target || p.id === target)
+ );
+ if (!people.length) {
+  barMessage('Nessun destinatario disponibile.');
+  return false;
+ }
+ selectedGift = {d, free};
+ const receiver = el('giftReceiver');
+ fillSelect('giftReceiver', people);
+ receiver.disabled = Boolean(target);
+ el('giftTitle').textContent = free ? 'Chupito omaggio' : d.name;
+ el('paymentLabel').hidden = hasUnlimitedBar() || free;
+ el('giftPayment').value = 'credits';
+ el('giftPayment').options[1].disabled = !d.points_price;
+ updateGiftCost();
+ el('giftDialog').showModal();
+ return true;
+}
 function updateGiftCost(){const g=selectedGift;if(!g)return;el('giftCost').textContent=hasUnlimitedBar()||g.free?'Gratis — nessun addebito':el('giftPayment').value==='points'?g.d.points_price+' Punti Pista':g.d.price+' crediti';}
 async function barAction(fn){if(barBusy||!user)return;barBusy=true;const v=version;try{await fn();}catch(e){if(v===version)barMessage(e.message||'Operazione non riuscita');}finally{barBusy=false;if(v===version)refreshBar(v);}}
 async function sendSelected(){const g=selectedGift,receiver=el('giftReceiver').value;if(!g||!receiver)return;await barAction(async()=>{const {data,error}=await (honoraryMembers.has(user.id)&&!admin ? db.rpc('honorary_bar_order',{p_product:g.d.id,p_receiver:receiver,p_quantity:null}) : !hasUnlimitedBar()&&!g.free&&el('giftPayment').value==='points'?db.rpc('send_points_gift',{p_receiver:receiver,p_product:g.d.id}):db.rpc('send_gift',{p_receiver:receiver,p_product:g.d.id,p_free:g.free}));if(error){alert(error.message==='Crediti insufficienti'?'Crediti insufficienti. Le ricariche non sono ancora attive.':error.message||'Invio non riuscito');throw error;}el('giftDialog').close();barMessage('Drink inviato.');if(receiver===user.id){const r=await db.rpc('respond_gift',{p_gift:data,p_accept:true});if(r.error)throw r.error;barMessage(hasUnlimitedBar()?'Drink ricevuto gratuitamente!':'Drink acquistato!');if(g.d.name==='Pink Bunny'&&confirm('Avviare 15 secondi di effetti visivi con audio?'))startPink();}});}
@@ -4273,6 +4299,8 @@ function openPersonActions(id, name) {
  el('personActionsName').textContent = name;
  el('personActionStatus').textContent = '';
  el('personRing').disabled = false;
+ el('personGiftChoices').hidden = true;
+ el('personGiftChoices').replaceChildren();
  el('personActions').showModal();
 }
 
@@ -4287,6 +4315,23 @@ function resetMissedCalls() {
  el('missedCallToast').hidden = true;
  el('personActions').close();
 }
+
+el('personGift').onclick = () => {
+ const target = personTarget;
+ const box = el('personGiftChoices');
+ box.replaceChildren();
+ box.hidden = !products.length;
+ el('personActionStatus').textContent = products.length ? '' : 'Nessun drink disponibile.';
+ for (const drink of products) {
+  box.append(pmButton(drink.name, () => {
+   if (chooseGift(drink, false, true, target)) {
+    el('personActions').close();
+   } else {
+    el('personActionStatus').textContent = 'Offerta non disponibile. La persona potrebbe aver lasciato la pista.';
+   }
+  }));
+ }
+};
 
 el('personInvite').onclick = () => {
  if (!personTarget) return;
