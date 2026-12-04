@@ -630,6 +630,11 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 #incoming .giftAccept{background:var(--gold);color:#28122d}
 #pistaChat h3{font-size:.875rem}
 #pistaChat #chat{height:clamp(240px,48dvh,580px);font-size:clamp(1.0625rem,2.4vw,1.1875rem)}
+.profile-photo{width:72px;height:72px;border-radius:50%;object-fit:cover}
+.profile-photo-actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}
+.profile-photo-actions button{min-height:44px}
+#ownPhotoStatus:empty{display:none}
+
 #pistaChat .avatar{width:30px;height:30px;font-size:.875rem}
 #pistaChat .message>div{min-width:0}
 #pistaChat .composer input{flex:1;padding:10px}
@@ -958,12 +963,19 @@ Confermo di avere almeno 18 anni.
 
 </div>
 
-<div class="panel" style="display:flex;justify-content:space-between;align-items:center">
-
-<span>👤 <strong id="myName"></strong></span>
-
-<button id="logout" class="secondary">Esci</button>
-
+<div class="panel">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem">
+  <img id="ownPhoto" class="profile-photo" alt="La tua foto profilo" hidden>
+  <strong id="myName"></strong>
+  <button id="logout" class="secondary">Esci</button>
+ </div>
+ <div class="profile-photo-actions">
+  <button id="choosePhoto" type="button" class="secondary">Aggiungi foto</button>
+  <button id="removePhoto" type="button" class="secondary" hidden>Rimuovi foto</button>
+  <input id="photoFile" type="file" accept="image/*" hidden>
+ </div>
+ <small class="muted">La foto è facoltativa. La vedono solo gli iscritti.</small>
+ <p id="ownPhotoStatus" role="status"></p>
 </div>
 
 <div class="panel">
@@ -1352,6 +1364,7 @@ Confermo di avere almeno 18 anni.
 </dialog>
 
 <dialog id="personActions" aria-labelledby="personActionsName">
+ <img id="contactPhoto" class="profile-photo" alt="Foto profilo" hidden>
  <h3 id="personActionsName"></h3>
  <button type="button" id="personInvite">🍹 Vieni al bancone</button>
  <button type="button" id="personRing"><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
@@ -1364,6 +1377,7 @@ Confermo di avere almeno 18 anni.
  <div id="personGiftChoices" hidden></div>
  <button type="button" id="personRissa">⚡ Rissa Gabber</button>
  <p id="personActionStatus" class="muted" role="status"></p>
+ <button id="reportPhoto" type="button" class="secondary" hidden>Segnala foto</button>
  <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
 </dialog>
 <dialog id="rissaDialog" aria-labelledby="rissaTitle">
@@ -3194,6 +3208,8 @@ async function enter(session,force=false){
 
  }
 
+ resetProfilePhotos();
+
  el('chat').replaceChildren();
 
  displayedMessages.clear();
@@ -3321,6 +3337,7 @@ async function enter(session,force=false){
  renderClosedClub();
 
  showPage('home');
+ loadProfilePhoto(user.id, el('ownPhoto'));
  refreshEmailReminders(v);
  handleCashReturn();
 
@@ -4291,6 +4308,117 @@ async function grantTest(){
 }
 
 
+/* PROFILE PHOTOS */
+const profilePhotoBucket = () => db.storage.from('profile-photos');
+let contactPhotoRequest = 0;
+let ownPhotoRequest = 0;
+
+function showProfilePhoto(image, blob) {
+ if (image.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
+ image.removeAttribute('src');
+ image.hidden = !blob;
+ if (blob) image.src = URL.createObjectURL(blob);
+ if (image.id === 'ownPhoto') {
+  el('choosePhoto').textContent = blob ? 'Cambia foto' : 'Aggiungi foto';
+  el('removePhoto').hidden = !blob;
+ } else {
+  el('reportPhoto').hidden = !blob;
+ }
+}
+
+function resetProfilePhotos() {
+ ownPhotoRequest++;
+ contactPhotoRequest++;
+ showProfilePhoto(el('ownPhoto'), null);
+ showProfilePhoto(el('contactPhoto'), null);
+ el('ownPhotoStatus').textContent = '';
+ el('choosePhoto').disabled = false;
+ el('removePhoto').disabled = false;
+ el('photoFile').value = '';
+}
+
+async function loadProfilePhoto(id, image) {
+ const own = image.id === 'ownPhoto';
+ const request = own ? ++ownPhotoRequest : ++contactPhotoRequest;
+ showProfilePhoto(image, null);
+ try {
+  const {data} = await profilePhotoBucket().download(id + '.jpg', {}, {cache:'no-store'});
+  if (request !== (own ? ownPhotoRequest : contactPhotoRequest)) return;
+  if (data?.type === 'image/jpeg') showProfilePhoto(image, data);
+ } catch {
+  // The profile remains usable when its photo is unavailable.
+ }
+}
+
+async function prepareProfilePhoto(file) {
+ const url = URL.createObjectURL(file);
+ try {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const size = Math.min(image.naturalWidth, image.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = Math.min(size, 384);
+  const context = canvas.getContext('2d', {alpha:false});
+  context.drawImage(image, (image.naturalWidth - size) / 2, (image.naturalHeight - size) / 2,
+   size, size, 0, 0, canvas.width, canvas.height);
+  const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  if (!jpeg) throw new Error('Photo encoding failed');
+  return jpeg;
+ } finally {
+  URL.revokeObjectURL(url);
+ }
+}
+
+async function saveProfilePhoto(file) {
+ if (!user || el('choosePhoto').disabled) return;
+ const id = user.id;
+ const v = version;
+ const path = id + '.jpg';
+ const status = el('ownPhotoStatus');
+ const request = ++ownPhotoRequest;
+ const current = () => v === version && request === ownPhotoRequest;
+ el('choosePhoto').disabled = el('removePhoto').disabled = true;
+ status.textContent = file ? 'Salvataggio della foto…' : 'Rimozione della foto…';
+ let failure = 'Operazione non riuscita. Riprova.';
+ try {
+  let jpeg = null;
+  if (file) {
+   failure = 'Non riesco ad aprire questa foto. Scegline un’altra.';
+   jpeg = await prepareProfilePhoto(file);
+  }
+  if (!current()) return;
+  failure = 'Operazione non riuscita. Riprova.';
+  const {error} = jpeg
+   ? await profilePhotoBucket().upload(path, jpeg, {upsert:true, cacheControl:'0'})
+   : await profilePhotoBucket().remove([path]);
+  if (error) throw error;
+  if (!current()) return;
+  showProfilePhoto(el('ownPhoto'), jpeg);
+  status.textContent = jpeg ? 'Foto salvata.' : 'Foto rimossa.';
+ } catch {
+  if (current()) status.textContent = failure;
+ } finally {
+  if (current()) el('choosePhoto').disabled = el('removePhoto').disabled = false;
+ }
+}
+
+el('choosePhoto').onclick = () => el('photoFile').click();
+el('photoFile').onchange = event => {
+ const file = event.target.files[0];
+ event.target.value = '';
+ if (file) saveProfilePhoto(file);
+};
+el('removePhoto').onclick = () => saveProfilePhoto(null);
+el('reportPhoto').onclick = () => {
+ if (personTarget) reportPerson(personTarget, null, false, 'Foto profilo');
+};
+el('personActions').addEventListener('close', () => {
+ if (el('personActions').open) return;
+ contactPhotoRequest++;
+ showProfilePhoto(el('contactPhoto'), null);
+});
+
 /* MISSED CALLS */
 let personTarget = null;
 let ringRequest = 0;
@@ -4307,6 +4435,7 @@ function openPersonActions(id, name) {
  el('personRing').disabled = false;
  el('personGiftChoices').hidden = true;
  el('personGiftChoices').replaceChildren();
+ loadProfilePhoto(id, el('contactPhoto'));
  el('personActions').showModal();
 }
 
@@ -4648,14 +4777,15 @@ setInterval(()=>{if(!document.hidden)refreshPrive();},4000);
 let modChecking=false;
 async function checkModeration(){if(!user||admin||modChecking)return;modChecking=true;const v=version;try{const r=await db.rpc('get_moderation_status');if(v!==version||r.error)return;if(['banned','kicked'].includes(r.data)&&!el('club').hidden){const session=(await db.auth.getSession()).data.session;if(v!==version)return;await enter(session,true);return;}if(el('club').hidden)return;const field=el('message');field.disabled=r.data==='muted';field.placeholder=r.data==='muted'?'Sei temporaneamente silenziato':'Scrivi un messaggio...';}finally{modChecking=false;}}
 setInterval(checkModeration,2000);
-async function reportPerson(uid,id=null,isPrivate=false){
+async function reportPerson(uid,id=null,isPrivate=false,subject=''){
  const notice=isPrivate?'Il Buttafuori riceverà solo questo messaggio privato e il motivo.\n':'';
- const reason=prompt(notice+'Motivo della segnalazione (massimo 500 caratteri)')?.trim();
+ const maxLength=subject ? 500-subject.length-2 : 500;
+ const reason=prompt(notice+(subject ? 'Perché segnali questa foto?' : 'Motivo della segnalazione (massimo 500 caratteri)'))?.trim();
  if(!reason)return;
- if(reason.length>500){alert('Scrivi un motivo di al massimo 500 caratteri.');return;}
+ if(reason.length>maxLength){alert('Scrivi un motivo di al massimo '+maxLength+' caratteri.');return;}
  const {error}=isPrivate
    ? await db.rpc('report_private_message',{p_message:id,p_reason:reason})
-   : await db.rpc('report_user',{p_user:uid,p_reason:reason,p_message:id});
+   : await db.rpc('report_user',{p_user:uid,p_reason:subject ? subject + ': ' + reason : reason,p_message:id});
  alert(error?error.message:'Segnalazione inviata al Buttafuori.');
 }
 async function removeChat(id){if(!admin||!confirm('Eliminare questo messaggio?'))return;const r=await db.rpc('delete_chat_message',{p_message:id});if(r.error)alert(r.error.message);else refreshChat(version);}
