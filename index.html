@@ -635,6 +635,19 @@ select{width:100%;padding:12px;background:#21132f;color:white;border:1px solid #
 .profile-photo-actions button{min-height:44px}
 #ownPhotoStatus:empty{display:none}
 
+.retro-avatar{
+ display:inline-block;width:64px;height:64px;flex:none;border-radius:50%;
+ background:#000 url('/retro-avatars.webp') no-repeat var(--avatar-x) var(--avatar-y) / 500% 400%;
+}
+#avatarPicker{width:min(94vw,560px)}
+.avatar-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:.5rem;margin-block:1rem}
+.avatar-grid button{
+ min-width:0;display:grid;justify-items:center;gap:.35rem;padding:.45rem .15rem;
+ font-size:.8rem;white-space:normal;line-height:1.15
+}
+.avatar-grid button .retro-avatar{width:50px;height:50px}
+.avatar-grid button[aria-pressed="true"]{outline:2px solid #00e9ff;outline-offset:-2px}
+
 #pistaChat .avatar{width:30px;height:30px;font-size:.875rem}
 #pistaChat .message>div{min-width:0}
 #pistaChat .composer input{flex:1;padding:10px}
@@ -965,11 +978,13 @@ Confermo di avere almeno 18 anni.
 
 <div class="panel">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem">
+  <span id="ownAvatar" hidden></span>
   <img id="ownPhoto" class="profile-photo" alt="La tua foto profilo" hidden>
   <strong id="myName"></strong>
   <button id="logout" class="secondary">Esci</button>
  </div>
  <div class="profile-photo-actions">
+  <button id="chooseAvatar" type="button" class="secondary" hidden>Cambia avatar</button>
   <button id="choosePhoto" type="button" class="secondary">Aggiungi foto</button>
   <button id="removePhoto" type="button" class="secondary" hidden>Rimuovi foto</button>
   <input id="photoFile" type="file" accept="image/*" hidden>
@@ -1363,7 +1378,15 @@ Confermo di avere almeno 18 anni.
  <button type="button" onclick="el('honoraryResult').close()">OK</button>
 </dialog>
 
+<dialog id="avatarPicker" aria-labelledby="avatarPickerTitle">
+ <h3 id="avatarPickerTitle">Scegli il tuo avatar</h3>
+ <div id="avatarGrid" class="avatar-grid"></div>
+ <p id="avatarPickerStatus" role="status"></p>
+ <button id="closeAvatarPicker" type="button" class="secondary">Chiudi</button>
+</dialog>
+
 <dialog id="personActions" aria-labelledby="personActionsName">
+ <span id="contactAvatar" hidden></span>
  <img id="contactPhoto" class="profile-photo" alt="Foto profilo" hidden>
  <h3 id="personActionsName"></h3>
  <button type="button" id="personInvite">🍹 Vieni al bancone</button>
@@ -4308,12 +4331,98 @@ async function grantTest(){
 }
 
 
+/* PROFILE AVATARS */
+const avatarNames = [
+ 'Cassetta', 'CD', 'Walkman', 'Stereo portatile', 'Cellulare',
+ 'Cercapersone', 'Console portatile', 'Joystick', 'Palla da discoteca', 'Vinile',
+ 'Cuffie', 'Mixer', 'Occhiali a specchio', 'Cappellino', 'Marsupio',
+ 'Scarpa con la zeppa', 'Fulmine', 'Alieno', 'Smiley rave', 'Cuore pixel'
+];
+let ownAvatarIndex = null;
+let avatarSaving = false;
+
+function defaultAvatar(id) {
+ let hash = 0;
+ for (const letter of id) hash = (Math.imul(hash, 31) + letter.charCodeAt(0)) >>> 0;
+ return hash % avatarNames.length;
+}
+
+function drawAvatar(element, index) {
+ element.className = 'retro-avatar';
+ element.style.setProperty('--avatar-x', (index % 5) * 25 + '%');
+ element.style.setProperty('--avatar-y', Math.floor(index / 5) * 100 / 3 + '%');
+}
+
+async function fetchAvatar(id) {
+ try {
+  const {data} = await db.from('profile_avatars').select('avatar_id').eq('user_id', id).maybeSingle();
+  if (Number.isInteger(data?.avatar_id) && avatarNames[data.avatar_id]) return data.avatar_id;
+ } catch {
+  // A default avatar is available even when the selection cannot be read.
+ }
+ return defaultAvatar(id);
+}
+
+function showAvatarChoice() {
+ const grid = el('avatarGrid');
+ grid.replaceChildren();
+ avatarNames.forEach((name, index) => {
+  const button = pmButton(name, () => saveAvatarChoice(index));
+  button.className = 'secondary';
+  button.setAttribute('aria-pressed', String(index === ownAvatarIndex));
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  drawAvatar(icon, index);
+  button.prepend(icon);
+  grid.append(button);
+ });
+ el('avatarPickerStatus').textContent = '';
+ el('avatarPicker').showModal();
+}
+
+async function saveAvatarChoice(index) {
+ if (avatarSaving || !user) return;
+ const v = version;
+ const picker = el('avatarPicker');
+ const buttons = el('avatarGrid').querySelectorAll('button');
+ avatarSaving = true;
+ buttons.forEach(button => {button.disabled = true;});
+ el('closeAvatarPicker').disabled = true;
+ el('avatarPickerStatus').textContent = 'Salvataggio…';
+ try {
+  const {error} = await db.from('profile_avatars').upsert({user_id:user.id, avatar_id:index});
+  if (error) throw error;
+  if (v !== version) return;
+  ownAvatarIndex = index;
+  showProfilePhoto(el('ownPhoto'), null, index);
+  picker.close();
+  el('ownPhotoStatus').textContent = 'Avatar salvato.';
+ } catch {
+  if (v === version) el('avatarPickerStatus').textContent = 'Avatar non salvato. Riprova.';
+ } finally {
+  if (v === version) {
+   avatarSaving = false;
+   el('closeAvatarPicker').disabled = false;
+   buttons.forEach(button => {button.disabled = false;});
+  }
+ }
+}
+
+el('chooseAvatar').onclick = showAvatarChoice;
+el('closeAvatarPicker').onclick = () => el('avatarPicker').close();
+el('avatarPicker').addEventListener('cancel', event => {
+ if (avatarSaving) event.preventDefault();
+});
+
 /* PROFILE PHOTOS */
 const profilePhotoBucket = () => db.storage.from('profile-photos');
 let contactPhotoRequest = 0;
 let ownPhotoRequest = 0;
 
-function showProfilePhoto(image, blob) {
+function showProfilePhoto(image, blob, index = null) {
+ const avatar = el(image.id === 'ownPhoto' ? 'ownAvatar' : 'contactAvatar');
+ avatar.hidden = !!blob || index === null;
+ if (!avatar.hidden) drawAvatar(avatar, index);
  if (image.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
  image.removeAttribute('src');
  image.hidden = !blob;
@@ -4321,6 +4430,7 @@ function showProfilePhoto(image, blob) {
  if (image.id === 'ownPhoto') {
   el('choosePhoto').textContent = blob ? 'Cambia foto' : 'Aggiungi foto';
   el('removePhoto').hidden = !blob;
+  el('chooseAvatar').hidden = avatar.hidden;
  } else {
   el('reportPhoto').hidden = !blob;
  }
@@ -4329,10 +4439,15 @@ function showProfilePhoto(image, blob) {
 function resetProfilePhotos() {
  ownPhotoRequest++;
  contactPhotoRequest++;
+ ownAvatarIndex = null;
+ avatarSaving = false;
+ el('avatarPicker').close();
+ el('closeAvatarPicker').disabled = false;
  showProfilePhoto(el('ownPhoto'), null);
  showProfilePhoto(el('contactPhoto'), null);
  el('ownPhotoStatus').textContent = '';
  el('choosePhoto').disabled = false;
+ el('chooseAvatar').disabled = false;
  el('removePhoto').disabled = false;
  el('photoFile').value = '';
 }
@@ -4341,13 +4456,15 @@ async function loadProfilePhoto(id, image) {
  const own = image.id === 'ownPhoto';
  const request = own ? ++ownPhotoRequest : ++contactPhotoRequest;
  showProfilePhoto(image, null);
- try {
-  const {data} = await profilePhotoBucket().download(id + '.jpg', {}, {cache:'no-store'});
-  if (request !== (own ? ownPhotoRequest : contactPhotoRequest)) return;
-  if (data?.type === 'image/jpeg') showProfilePhoto(image, data);
- } catch {
-  // The profile remains usable when its photo is unavailable.
- }
+ const [photo, avatar] = await Promise.allSettled([
+  profilePhotoBucket().download(id + '.jpg', {}, {cache:'no-store'}),
+  fetchAvatar(id)
+ ]);
+ if (request !== (own ? ownPhotoRequest : contactPhotoRequest)) return;
+ const blob = photo.value?.data;
+ const index = avatar.value ?? defaultAvatar(id);
+ if (own) ownAvatarIndex = index;
+ showProfilePhoto(image, blob?.type === 'image/jpeg' ? blob : null, index);
 }
 
 async function prepareProfilePhoto(file) {
@@ -4378,7 +4495,7 @@ async function saveProfilePhoto(file) {
  const status = el('ownPhotoStatus');
  const request = ++ownPhotoRequest;
  const current = () => v === version && request === ownPhotoRequest;
- el('choosePhoto').disabled = el('removePhoto').disabled = true;
+ el('choosePhoto').disabled = el('removePhoto').disabled = el('chooseAvatar').disabled = true;
  status.textContent = file ? 'Salvataggio della foto…' : 'Rimozione della foto…';
  let failure = 'Operazione non riuscita. Riprova.';
  try {
@@ -4394,12 +4511,13 @@ async function saveProfilePhoto(file) {
    : await profilePhotoBucket().remove([path]);
   if (error) throw error;
   if (!current()) return;
-  showProfilePhoto(el('ownPhoto'), jpeg);
+  ownAvatarIndex ??= defaultAvatar(id);
+  showProfilePhoto(el('ownPhoto'), jpeg, ownAvatarIndex);
   status.textContent = jpeg ? 'Foto salvata.' : 'Foto rimossa.';
  } catch {
   if (current()) status.textContent = failure;
  } finally {
-  if (current()) el('choosePhoto').disabled = el('removePhoto').disabled = false;
+  if (current()) el('choosePhoto').disabled = el('removePhoto').disabled = el('chooseAvatar').disabled = false;
  }
 }
 
@@ -4826,7 +4944,7 @@ function renderClosedClub() {
   : 'La prossima apertura verrà annunciata qui.';
  if (label.textContent !== text) label.textContent = text;
  if (closed && !wasClosed) {
-  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'rissaDialog']) {
+  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'rissaDialog', 'avatarPicker']) {
    if (el(id).open) el(id).close();
   }
  }
