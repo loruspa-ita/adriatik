@@ -1,13 +1,5 @@
-const floorSoundFiles = new Map([
- ['sirena', 'sirena.mp3?v=3'],
- ['adriatika', 'trombetta.mp3'],
- ['su-le-mani', 'ouch.mp3'],
- ['rave', 'demon.mp3'],
- ['rissa', 'rissa.mp3?v=2'],
- ['po-po', 'po-po.mp3']
-]);
+const floorSoundFiles = new Map([['po-po', 'po-po.mp3']]);
 const floorSoundBuffers = new Map();
-let floorSoundPending = false;
 let floorSoundSource = null;
 
 function loadFloorSound(effect) {
@@ -67,36 +59,3 @@ async function playFloorSound(event, preview = false) {
   return false;
  }
 }
-
-el('djSoundPads').addEventListener('click', async event => {
- const button = event.target.closest('button[data-sound]');
- if (!button || !admin || floorSoundPending) return;
- const status = el('djSoundStatus');
- floorSoundPending = true;
- const currentVersion = version;
- try {
-  if (clubDoorOpen !== true) {
-   const played = await playFloorSound({effect: button.dataset.sound}, true);
-   if (currentVersion === version) {
-    status.textContent = played ? 'Anteprima DJ · ' + button.textContent.trim()
-     : 'Impossibile riprodurre l’anteprima. Riprova.';
-   }
-   return;
-  }
-  if (!liveSession) {
-   status.textContent = 'La pista si sta sincronizzando. Riprova tra poco.';
-   return;
-  }
-  prepareFloorSounds();
-  const {error} = await db.rpc('play_dj_sound', {
-   p_session: liveSession,
-   p_effect: button.dataset.sound
-  });
-  if (error) throw error;
-  if (currentVersion === version) status.textContent = button.textContent.trim() + ' lanciato in pista.';
- } catch (error) {
-  if (currentVersion === version) status.textContent = error.message || 'Impossibile lanciare il suono.';
- } finally {
-  floorSoundPending = false;
- }
-});

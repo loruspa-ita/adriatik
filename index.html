@@ -460,10 +460,6 @@ dialog button{
 .dj-column{display:grid;align-content:start;gap:14px;min-width:0}
 .dj-section{min-width:0;padding:14px;border:1px solid #ffffff26;border-radius:12px;background:#1f122d}
 .dj-section h4{margin:0 0 10px;color:var(--gold)}
-.dj-pad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-#djPanel .dj-pad-grid button{margin:0;min-height:44px;background:#572475;color:#fff;border:1px solid #bb75df}
-#djPanel .dj-pad-grid button:active{background:#71358d}
-#djSoundStatus{margin:8px 0 0}
 #djPanel #djQueue{max-height:42dvh;overflow:auto}
 @media(min-width:1320px){
  .dj-layout{grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr)}
@@ -717,7 +713,6 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 #missedCallActions[hidden]{display:none}
 #missedCallActions button{width:auto;margin:0;padding:7px 10px}
 </style>
-<link rel="stylesheet" href="/rissa-gabber.css">
 <!-- Vercel Web Analytics: aggregate page views on the public domain only. -->
 <script>
   if (['www.adriatika.it', 'adriatika.it'].includes(location.hostname)) {
@@ -847,7 +842,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 </details>
 <details name="visitor-guide">
  <summary>Come guadagno Punti Pista?</summary>
- <p>Guadagni punti partecipando a <strong>Su le mani!</strong>, vincendo una <strong>Rissa Gabber</strong> e acquistando per te o accettando drink virtuali. Trovi il totale in <strong>Crediti</strong>.</p>
+ <p>Guadagni punti partecipando a <strong>Su le mani!</strong> e acquistando per te o accettando drink virtuali. Trovi il totale in <strong>Crediti</strong>.</p>
 </details>
 <details name="visitor-guide">
  <summary>Come converto i Punti Pista in crediti?</summary>
@@ -860,10 +855,6 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <details name="visitor-guide">
  <summary>Come faccio uno squillo?</summary>
  <p>Tocca il nome della persona, poi premi <strong>Fai uno squillo</strong>, il pulsante con il telefonino. La persona riceve una notifica e può risponderti con uno squillo.</p>
-</details>
-<details name="visitor-guide">
- <summary>Come faccio una Rissa Gabber?</summary>
- <p>Tocca il nome della persona e scegli <strong>Rissa Gabber</strong>. Se accetta, aspettate il via e toccate il pulsante del gioco il più velocemente possibile. Chi fa più tocchi vince. Puoi partecipare a un massimo di 3 risse per serata.</p>
 </details>
 <details name="visitor-guide">
  <summary>Come segnalo un comportamento aggressivo o offensivo?</summary>
@@ -1299,18 +1290,6 @@ Confermo di avere almeno 18 anni.
 </div>
 <div class="dj-column">
 <section class="dj-section">
-<h4>Effetti in pista</h4>
-<div class="dj-pad-grid" id="djSoundPads">
- <button type="button" data-sound="sirena">Sirena</button>
- <button type="button" data-sound="adriatika">Trombetta</button>
- <button type="button" data-sound="su-le-mani">Ouch</button>
- <button type="button" data-sound="rave">Demon</button>
- <button type="button" data-sound="rissa">Rissa</button>
- <button type="button" data-sound="po-po">Po Po</button>
-</div>
-<p id="djSoundStatus" class="muted" role="status">A pista chiusa senti l’anteprima. A pista aperta il suono va a tutti.</p>
-</section>
-<section class="dj-section">
 <h4>Animazione della pista</h4>
 <button id="challengeStart" onclick="launchChallenge()">🙌 SU LE MANI!</button>
 
@@ -1413,29 +1392,9 @@ Confermo di avere almeno 18 anni.
 </svg>Fai uno squillo</button>
  <button type="button" id="personGift">🎁 Offri da bere</button>
  <div id="personGiftChoices" hidden></div>
- <button type="button" id="personRissa">⚡ Rissa Gabber</button>
  <p id="personActionStatus" class="muted" role="status"></p>
  <button id="reportPhoto" type="button" class="secondary" hidden>Segnala foto</button>
  <button type="button" class="secondary" onclick="el('personActions').close()">Chiudi</button>
-</dialog>
-<dialog id="rissaDialog" aria-labelledby="rissaTitle">
- <h3 id="rissaTitle">⚡ Rissa Gabber</h3>
- <p id="rissaMessage" role="status"></p>
- <div id="rissaPlay" hidden>
-  <strong id="rissaTimer"></strong>
-  <progress id="rissaProgress" max="8000" aria-label="Tempo rimasto"></progress>
-  <div class="rissa-scores">
-   <div>Tu <strong id="rissaOwnHits">0</strong></div>
-   <div><span id="rissaName"></span><strong id="rissaOtherHits">0</strong></div>
-  </div>
-  <button type="button" id="rissaTap" aria-label="Tocca il faccione" disabled>
-   <img src="/rissa-gabber.svg" alt="" draggable="false">
-  </button>
-  <p id="rissaHint"></p>
- </div>
- <button type="button" id="rissaAccept" hidden>Accetta</button>
- <button type="button" id="rissaDecline" class="secondary" hidden>Rifiuta</button>
- <button type="button" id="rissaClose" class="secondary" hidden>Chiudi</button>
 </dialog>
 <div id="missedCallToast" hidden><svg class="missed-call-phone" aria-hidden="true" viewBox="0 0 32 48" fill="none">
  <rect x="5" y="1" width="22" height="46" rx="8" fill="#21345d" stroke="#a4c4fa" stroke-width="2"/>
@@ -1700,7 +1659,7 @@ function showPage(id){
 
 const displayedMessages=new Set();
 
-function addMessage(name,text,id,uid,rissaAnnouncement,avatarIndex){
+function addMessage(name,text,id,uid,avatarIndex){
 
  if(id!==undefined){
  if(displayedMessages.has(id))return;
@@ -1727,15 +1686,7 @@ function addMessage(name,text,id,uid,rissaAnnouncement,avatarIndex){
 
  content.append(username,document.createTextNode(text));
 
- if (rissaAnnouncement) {
-  line.classList.add('rissa-announcement');
-  const icon = document.createElement('img');
-  icon.src = '/rissa-gabber.svg';
-  icon.alt = '';
-  line.append(icon, document.createTextNode(text));
- } else {
-  line.append(avatar,content);
- }
+ line.append(avatar,content);
  if(uid&&user&&uid!==user.id){const b=pmButton('⚑',()=>reportPerson(uid,id));b.title='Segnala al Buttafuori';b.setAttribute('aria-label',b.title);line.append(b);}
  if(admin&&id!==undefined){const b=pmButton('🗑',()=>removeChat(id));b.title='Elimina messaggio';line.append(b);}
 
@@ -3257,7 +3208,6 @@ async function enter(session,force=false){
  resetMusic();
 
  stopPink();
- if (typeof resetRissa === 'function') resetRissa();
  resetMissedCalls(); resetBar(); resetPrivate(); resetPrive(); updateLastCall(null); el('lastCallDJDialog').close();
 
  if(!user){
@@ -3458,9 +3408,6 @@ async function enter(session,force=false){
   refreshClub(v);
  });
  for(const table of ['private_requests','private_messages']) activeChannel.on('postgres_changes',{event:'*',schema:'public',table},()=>refreshPrivate());
- activeChannel.on('postgres_changes',{event:'UPDATE',schema:'public',table:'dj_sound_pad'},payload=>{
-  if(v===version) playFloorSound(payload.new);
- });
  activeChannel.on('postgres_changes',{event:'INSERT',schema:'public',table:'dj_challenges'},payload=>{if(v===version){if(challengeClockAt)showChallenge(payload.new);else recoverChallenge();}});
  activeChannel.on('postgres_changes',{
   event:'INSERT',schema:'public',table:'club_missed_calls',filter:'receiver_id=eq.'+user.id
@@ -3536,7 +3483,7 @@ async function refreshChat(v){
 
  .from('messages')
 
- .select('id,user_id,message,profiles(username),rissa_announcements(message_id)')
+ .select('id,user_id,message,profiles(username)')
 
  .order('id',{ascending:false})
 
@@ -3565,7 +3512,7 @@ async function refreshChat(v){
 
  message.message,
 
- message.id, message.user_id, !!message.rissa_announcements, avatars.get(message.user_id)
+ message.id, message.user_id, avatars.get(message.user_id)
 
  );
 
@@ -5059,7 +5006,7 @@ function renderClosedClub() {
   : 'La prossima apertura verrà annunciata qui.';
  if (label.textContent !== text) label.textContent = text;
  if (closed && !wasClosed) {
-  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'rissaDialog', 'avatarPicker']) {
+  for (const id of ['personActions', 'giftDialog', 'roundDialog', 'lastCallDialog', 'avatarPicker']) {
    if (el(id).open) el(id).close();
   }
  }
@@ -5826,8 +5773,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 </script>
-<script src="/rissa-gabber.js?v=4"></script>
-<script src="/dj-sound-pads.js?v=8"></script>
+<script src="/dj-sound-pads.js?v=9"></script>
 
 </body>
 </html>
