@@ -24,7 +24,7 @@
 [hidden]{display:none!important}
 #closedClub{max-width:520px;margin:24px auto;text-align:center;padding:24px}
 #closedClub h1{margin-top:0;font-size:clamp(1.7rem,5vw,2.4rem)}
-#closedClubDemoButton,#closedClubGuideButton{display:block;margin:16px auto 0}
+#closedClubGuideButton{display:block;margin:16px auto 0}
 #pistaWelcome{box-sizing:border-box;max-width:460px}
 #pistaWelcomeTitle{margin:0;padding-right:48px}
 #pistaWelcome p{line-height:1.45}
@@ -34,9 +34,6 @@
 #visitorGuide details{border-bottom:1px solid #ffffff30;padding:12px 0}
 #visitorGuide summary{cursor:pointer;font-weight:bold}
 #visitorGuide details p{margin:8px 0 0;line-height:1.5}
-#closedClubDemo{text-align:center}
-#closedClubDemo h2{margin:0 0 12px}
-#closedClubDemoVideo{display:block;width:100%;height:min(56dvh,520px);margin:auto;background:#000}
 .club-closed:not(.show-closed-auth) #entry{display:none}
 .club-closed #club > :not(#profileAccount):not(#emailReminderWelcome):not([id="email-promemoria"]){display:none}
 
@@ -799,14 +796,7 @@ button.person-name{background:none;border:0;box-shadow:none;color:inherit;paddin
 <button type="button" class="secondary" id="closedClubAccess">Accedi o registrati</button>
 <button type="button" class="secondary" id="closedHonoraryRedeem" hidden>Riscatta codice</button>
 <button type="button" class="secondary" id="closedClubLogout" hidden>Esci</button>
-<button type="button" id="closedClubDemoButton" aria-haspopup="dialog">▶ Guarda la demo</button>
 </section>
-
-<dialog id="closedClubDemo" aria-labelledby="closedClubDemoTitle">
-<h2 id="closedClubDemoTitle">Come funziona Adriatika</h2>
-<video id="closedClubDemoVideo" src="/adriatika-demo.mp4" controls playsinline preload="none" aria-labelledby="closedClubDemoTitle"></video>
-<form method="dialog"><button class="secondary">Chiudi</button></form>
-</dialog>
 
 <dialog id="pistaWelcome" aria-labelledby="pistaWelcomeTitle">
  <button id="closePistaWelcome" class="secondary" type="button" aria-label="Chiudi il messaggio di benvenuto" autofocus onclick="el('pistaWelcome').close()">×</button>
@@ -5054,7 +5044,6 @@ function renderClosedClub() {
  el('closedClubLogout').hidden = !user || !activeUserId || !el('club').hidden;
  el('closedHonoraryRedeem').hidden = !activeUserId;
  if (!closed) el('honoraryCodeDialog').close();
- if (!closed && el('closedClubDemo').open) el('closedClubDemo').close();
  const welcome = el('pistaWelcome');
  if (clubDoorOpen === false) welcomeShownTo = null;
  if (clubDoorOpen !== true || el('club').hidden || recoveringPassword) {
@@ -5085,12 +5074,6 @@ async function refreshClubDoor() {
  clubDoorNextOpening = data.next_opening;
  renderClosedClub();
 }
-
-el('closedClubDemoButton').onclick = () => {
- el('closedClubDemo').showModal();
- el('closedClubDemoVideo').play().catch(() => {});
-};
-el('closedClubDemo').onclose = () => el('closedClubDemoVideo').pause();
 
 el('closedClubAccess').onclick = () => {
  closedClubAuthRequested = true;
